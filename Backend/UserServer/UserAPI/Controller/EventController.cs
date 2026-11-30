@@ -1,0 +1,36 @@
+﻿using DTO.Event;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Service.Interface;
+using WebApi.Authentication;
+
+namespace UserAPI.Controller;
+
+public class EventsController(IEventService eventService) : ApiControllerBase
+{
+    [Authorize]
+    [HttpPost]
+    public async Task<IActionResult> AddEvent([FromBody] CreateEventRequest request)
+    {
+        request.HostIds = [User.GetUserId()];
+        var response = await eventService.CreateEventAsync(request);
+
+        return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    [HttpGet("{eventId:long}")]
+    public async Task<IActionResult> GetEventById([FromRoute] long eventId)
+    {
+        var response = await eventService.GetEventByIdAsync(eventId);
+
+        return Ok(response);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetMany()
+    {
+        var response = await eventService.GetManyAsync();
+
+        return Ok(response);
+    }
+}

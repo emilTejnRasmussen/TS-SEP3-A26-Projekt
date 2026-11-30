@@ -12,8 +12,9 @@ using Service.Interface;
 using UserAPI.ExceptionHandlers;
 using WebApi.Authentication;
 
-var builder = WebApplication.CreateBuilder(args);
+DotNetEnv.Env.Load("../../../.env");
 
+var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -32,10 +33,18 @@ builder.Services.AddControllers()
             });
         };
     });
-builder.Services.AddOpenApi();
-builder.Services.AddDbContext<AppDbContext>(options => 
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddOpenApi();
+
+var connectionString =
+    $"Host={builder.Configuration["Database:Host"]};" +
+    $"Port={builder.Configuration["Database:Port"]};" +
+    $"Database={builder.Configuration["USER_DB_NAME"]};" +
+    $"Username={builder.Configuration["USER_DB_USER"]};" +
+    $"Password={builder.Configuration["USER_DB_PASSWORD"]}";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -59,7 +68,7 @@ builder.Services
                     "EventServer address is missing."));
         });
 
-var jwtKey = builder.Configuration["Jwt:Key"]
+var jwtKey = builder.Configuration["USER_JWT_KEY"]
     ?? throw new InvalidOperationException("JWT signing key is missing.");
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"]

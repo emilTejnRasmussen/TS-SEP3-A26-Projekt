@@ -2,6 +2,7 @@
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Repository;
 using Repository.Exceptions;
 using Service.Interface;
@@ -12,7 +13,8 @@ namespace Service;
 public class AuthService(
     IUserRepository userRepo,
     IPasswordHasher<User> passwordHasher,
-    ITokenService tokenService) : IAuthService
+    ITokenService tokenService,
+    ILogger<AuthService> logger) : IAuthService
 { 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
@@ -39,6 +41,7 @@ public class AuthService(
         }
         catch (UserNotFoundException)
         {
+            logger.LogWarning("Login failed: no user with the given email");
             throw new InvalidCredentialsException();
         }
 
@@ -59,6 +62,7 @@ public class AuthService(
 
         if (result == PasswordVerificationResult.Failed)
         {
+            logger.LogWarning("Login failed: wrong password for user {UserId}", user.Id);
             throw new InvalidCredentialsException();
         }
     }

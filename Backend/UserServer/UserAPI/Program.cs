@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Repository;
+using Serilog;
 using Service;
 using Service.Interface;
 using UserAPI.ExceptionHandlers;
@@ -14,6 +15,11 @@ using WebApi.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
+    .CreateLogger();
+
+builder.Services.AddSerilog(logger);
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -128,12 +134,18 @@ using (var scope = app.Services.CreateScope())
         .GetRequiredService<AppDbContext>();
 
     var connected = await db.Database.CanConnectAsync();
-
-    Console.WriteLine(connected
-        ? "Der er forbindelse til databasen."
-        : "Kunne ikke forbinde til databasen.");
+    var connection = db.Database.GetDbConnection();
+    if (connected)
+    {
+        app.Logger.LogInformation("Connected to database {Database} on {Host}", connection.Database,
+            connection.DataSource);
+    }
+    else
+    {
+        app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
+            connection.DataSource);
+    }
 }
-
 
 app.UseHttpsRedirection();
 

@@ -9,6 +9,11 @@ public class UserRepository(AppDbContext context) : IUserRepository
 {
     public async Task<User> AddAsync(User entity)
     {
+        if (string.IsNullOrWhiteSpace(entity.HashedPassword))
+        {
+            throw new InvalidOperationException("Cannot persist a user without a password hash.");
+        }
+        
         context.Users.Add(entity);
         await context.SaveChangesAsync();
 

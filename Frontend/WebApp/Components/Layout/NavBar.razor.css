@@ -1,0 +1,23 @@
+.profile-menu-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-2xl);
+    color: var(--color-text);
+    cursor: pointer;
+    list-style: none;
+    background-color: transparent;
+    border: 0;
+}
+
+.profile-menu-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.profile-menu-trigger::marker {
+    content: "";
+}
+
+.profile-menu-trigger:hover {
+    color: var(--color-primary);
+}

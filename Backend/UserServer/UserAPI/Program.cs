@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Repository;
 using Serilog;
+using Serilog.Events;
 using Service;
 using Service.Interface;
 using UserAPI.ExceptionHandlers;
@@ -148,6 +149,16 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseHttpsRedirection();
+
+// One summary line per request. Must come before UseExceptionHandler so it sees the final status code.
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = (ctx, _, ex) =>
+        ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
+        : ctx.Request.Path.StartsWithSegments("/openapi") || ctx.Request.Path.StartsWithSegments("/swagger")
+            ? LogEventLevel.Debug
+            : LogEventLevel.Information;
+});
 
 app.UseExceptionHandler();
 

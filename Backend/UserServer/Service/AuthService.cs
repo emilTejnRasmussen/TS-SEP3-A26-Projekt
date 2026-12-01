@@ -41,7 +41,6 @@ public class AuthService(
         }
         catch (UserNotFoundException)
         {
-            logger.LogWarning("Login failed: no user with the given email");
             throw new InvalidCredentialsException();
         }
 
@@ -62,7 +61,6 @@ public class AuthService(
 
         if (result == PasswordVerificationResult.Failed)
         {
-            logger.LogWarning("Login failed: wrong password for user {UserId}", user.Id);
             throw new InvalidCredentialsException();
         }
     }

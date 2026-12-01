@@ -1,0 +1,25 @@
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+
+    padding: var(--spacing-md) var(--spacing-lg);
+
+    background-color: var(--color-surface);
+    color: var(--color-error);
+    border-top: var(--border-width) solid var(--color-error);
+}
+
+#blazor-error-ui .reload {
+    color: var(--color-primary);
+    margin-left: var(--spacing-sm);
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: var(--spacing-lg);
+    cursor: pointer;
+}

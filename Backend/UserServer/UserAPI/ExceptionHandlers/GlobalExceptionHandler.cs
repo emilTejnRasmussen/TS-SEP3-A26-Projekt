@@ -80,7 +80,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         return true;
     }
 
-    // 4xx are expected client errors -> Debug/Information, no stack trace.
+    // 4xx are expected client errors -> Debug (the request log line already shows the status at Information).
     // 5xx are server failures -> Error with the exception.
     // Never log exception.Message for 4xx: some messages contain the user's email.
     private void LogException(HttpContext httpContext, Exception exception, int statusCode)
@@ -96,11 +96,11 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
                 break;
 
             case EmailAlreadyExistsException:
-                logger.LogInformation("Registration rejected: email already in use");
+                logger.LogDebug("Registration rejected: email already in use");
                 break;
 
             case UserNotFoundException:
-                logger.LogInformation("{Method} {Path} returned 404: user not found", method, path);
+                logger.LogDebug("{Method} {Path} returned 404: user not found", method, path);
                 break;
 
             case UnauthorizedAccessException:
@@ -108,16 +108,16 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
                 break;
 
             case InvalidCurrentPasswordException:
-                logger.LogInformation("Password change rejected for user {UserId}: current password incorrect",
+                logger.LogDebug("Password change rejected for user {UserId}: current password incorrect",
                     callerId);
                 break;
 
             case ForbiddenOperationException:
-                logger.LogInformation("User {UserId} forbidden from {Method} {Path}", callerId, method, path);
+                logger.LogDebug("User {UserId} forbidden from {Method} {Path}", callerId, method, path);
                 break;
 
             case RpcException rpc when statusCode < StatusCodes.Status500InternalServerError:
-                logger.LogInformation("EventServer rejected {Method} {Path} for user {UserId}: {GrpcStatus} - {Detail}",
+                logger.LogDebug("EventServer rejected {Method} {Path} for user {UserId}: {GrpcStatus} - {Detail}",
                     method, path, callerId, rpc.StatusCode, rpc.Status.Detail);
                 break;
 

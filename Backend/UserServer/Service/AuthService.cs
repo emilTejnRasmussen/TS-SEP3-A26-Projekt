@@ -26,6 +26,7 @@ public class AuthService(
         user.Location = request.Location;
 
         var createdUser = await userRepo.AddAsync(user);
+        logger.LogInformation("User {UserId} registered", createdUser.Id);
 
         var token = tokenService.GenerateToken(createdUser);
 
@@ -47,6 +48,7 @@ public class AuthService(
         EnsureValidPassword(user, request.Password);
 
         var token = tokenService.GenerateToken(user);
+        logger.LogInformation("User {UserId} logged in", user.Id);
 
         return new AuthResponse(token);
     }

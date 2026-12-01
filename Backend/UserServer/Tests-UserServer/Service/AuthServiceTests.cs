@@ -2,10 +2,12 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Repository.Exceptions;
 using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests_UserServer.Service;
 
@@ -23,6 +25,7 @@ public class AuthServiceTests
     private FakeTokenService tokens = null!;
     private PasswordHasher<User> hasher = null!;
     private AuthService authService = null!;
+    private ILogger<AuthService> logger = null!;
 
     [SetUp]
     public void SetUp()
@@ -30,7 +33,8 @@ public class AuthServiceTests
         repo = new FakeUserRepository();
         tokens = new FakeTokenService();
         hasher = new PasswordHasher<User>();
-        authService = new AuthService(repo, hasher, tokens);
+        logger = NullLogger<AuthService>.Instance;
+        authService = new AuthService(repo, hasher, tokens, logger);
     }
 
     private static RegisterRequest RegisterRequestFor(

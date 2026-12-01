@@ -38,12 +38,18 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
 
             _ => StatusCodes.Status500InternalServerError
         };
-
         if (statusCode >= StatusCodes.Status500InternalServerError)
         {
             logger.LogError(exception, "Request {Method} {Path} failed with HTTP {StatusCode}",
                 httpContext.Request.Method, httpContext.Request.Path, statusCode);
         }
+        else if (statusCode >= StatusCodes.Status400BadRequest)
+        {
+            logger.LogWarning("Request {Method} {Path} rejected with HTTP {StatusCode}: {ExceptionType} - {Reason}", 
+                httpContext.Request.Method, httpContext.Request.Path, statusCode,
+                exception.GetType().Name, exception.Message);
+        }
+
 
         httpContext.Response.StatusCode = statusCode;
 

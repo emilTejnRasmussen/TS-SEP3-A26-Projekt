@@ -39,7 +39,7 @@ public class EventService {
 
         log.info("Event created successfully. Event ID: {}", savedEvent.getId());
 
-        return eventRepository.save(savedEvent);
+        return savedEvent;
     }
 
     public List<Event> getAllEvents()

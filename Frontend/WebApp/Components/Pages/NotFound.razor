@@ -1,5 +1,25 @@
 ﻿@page "/not-found"
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>404 - Siden blev ikke fundet</PageTitle>
+
+<div class="page-container">
+    <section class="flex-column align-center justify-center text-center gap-md not-found">
+        
+        
+
+        <h1 class="text-primary">404</h1>
+
+        <h2>Siden blev ikke fundet</h2>
+        
+        <img src="assets/question.png" alt="Ikon for side ikke fundet" class="not-found-image" />
+
+        <p class="text-muted">
+            Den side, du forsøger at tilgå, eksisterer ikke.
+        </p>
+
+        <a href="/" class="btn btn-primary">
+            Tilbage til forsiden
+        </a>
+    </section>
+</div>

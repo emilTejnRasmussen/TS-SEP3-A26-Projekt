@@ -1,0 +1,164 @@
+/* Styling for the register page only. Matches "Registrer – Desktop.svg" in Documentation/Frontend/MockUps.
+   The colours are defined here until the shared stylesheet (issue #44) exists. */
+
+.register-page {
+    --kin-bg: #0a0f1f;
+    --kin-surface: #121a2e;
+    --kin-surface-2: #1a2440;
+    --kin-border: #27324d;
+    --kin-text: #f4f6fb;
+    --kin-label: #c5cde0;
+    --kin-muted: #9aa7c0;
+    --kin-coral: #ff6b5b;
+    --kin-cyan: #2dd4d4;
+
+    min-height: calc(100vh - 6rem);
+    display: grid;
+    place-items: center;
+    padding: 48px 16px;
+    border-radius: 20px;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--kin-text);
+    background:
+        linear-gradient(180deg, rgba(10, 15, 31, 0.45) 0%, rgba(10, 15, 31, 0.85) 100%),
+        url("images/kin-hero.jpg") center / cover no-repeat,
+        var(--kin-bg);
+}
+
+.register-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 40px;
+    background: var(--kin-surface);
+    border: 1px solid var(--kin-border);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.register-title {
+    font-size: 30px;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+}
+
+.register-subtitle {
+    color: var(--kin-muted);
+    font-size: 15px;
+    margin: 0 0 20px;
+}
+
+/* The form, inputs and validation messages are rendered by child components, so they are reached through ::deep. */
+.register-card ::deep .register-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.register-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.register-field label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--kin-label);
+}
+
+.register-field ::deep .register-input {
+    width: 100%;
+    background: var(--kin-surface-2);
+    border: 1px solid var(--kin-border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--kin-text);
+    font: inherit;
+    font-size: 15px;
+}
+
+.register-field ::deep .register-input::placeholder {
+    color: var(--kin-muted);
+}
+
+.register-field ::deep .register-input:focus {
+    outline: none;
+    border-color: var(--kin-cyan);
+    box-shadow: 0 0 0 3px rgba(45, 212, 212, 0.25);
+}
+
+.register-field ::deep .register-input.invalid {
+    outline: none;
+    border-color: var(--kin-coral);
+}
+
+.register-field ::deep .register-input.valid.modified {
+    outline: none;
+}
+
+.register-field ::deep .validation-message {
+    color: var(--kin-coral);
+    font-size: 13px;
+}
+
+.register-error {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 107, 91, 0.6);
+    background: rgba(255, 107, 91, 0.12);
+    color: var(--kin-coral);
+    font-size: 14px;
+}
+
+.register-submit {
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 22px;
+    background: var(--kin-coral);
+    color: var(--kin-bg);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.register-submit:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.register-submit:disabled {
+    background: var(--kin-surface-2);
+    color: var(--kin-muted);
+    cursor: not-allowed;
+}
+
+.register-login {
+    margin: 20px 0 0;
+    text-align: center;
+    color: var(--kin-muted);
+    font-size: 14px;
+}
+
+.register-login a {
+    color: var(--kin-cyan);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.register-login a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .register-card {
+        padding: 28px 20px;
+    }
+
+    .register-title {
+        font-size: 26px;
+    }
+}

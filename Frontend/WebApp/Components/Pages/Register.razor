@@ -2,44 +2,64 @@
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 
-<PageTitle>Opret bruger</PageTitle>
+<PageTitle>Opret konto</PageTitle>
 
-<h1>Opret bruger</h1>
+<HeadContent>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+</HeadContent>
 
-<EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="col-md-6">
-    <DataAnnotationsValidator/>
+<section class="register-page">
+    <div class="register-card">
+        <h1 class="register-title">Opret konto</h1>
+        <p class="register-subtitle">Det tager et minut. Så er du klar til dit første spot.</p>
 
-    <div class="mb-3">
-        <label class="form-label">Navn</label>
-        <InputText class="form-control" @bind-Value="request.Name"/>
-        <ValidationMessage For="() => request.Name"/>
+        <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="register-form">
+            <DataAnnotationsValidator />
+
+            <div class="register-field">
+                <label for="register-name">Navn</label>
+                <InputText id="register-name" class="register-input" placeholder="Dit navn"
+                           autocomplete="name" @bind-Value="request.Name" />
+                <ValidationMessage For="() => request.Name" />
+            </div>
+
+            <div class="register-field">
+                <label for="register-email">E-mail</label>
+                <InputText id="register-email" class="register-input" type="email" placeholder="din@mail.dk"
+                           autocomplete="email" @bind-Value="request.Email" />
+                <ValidationMessage For="() => request.Email" />
+            </div>
+
+            <div class="register-field">
+                <label for="register-password">Adgangskode</label>
+                <InputText id="register-password" class="register-input" type="password" placeholder="Mindst 8 tegn"
+                           autocomplete="new-password" @bind-Value="request.Password" />
+                <ValidationMessage For="() => request.Password" />
+            </div>
+
+            <div class="register-field">
+                <label for="register-location">Placering (valgfri)</label>
+                <InputText id="register-location" class="register-input" placeholder="Aarhus"
+                           autocomplete="address-level2" @bind-Value="request.Location" />
+            </div>
+
+            @if (error is not null)
+            {
+                <p class="register-error" role="alert">@error</p>
+            }
+
+            <button class="register-submit" type="submit" disabled="@isSubmitting">
+                @(isSubmitting ? "Opretter konto…" : "Opret konto")
+            </button>
+        </EditForm>
+
+        <p class="register-login">
+            Har du allerede en konto? <a href="login">Log ind</a>
+        </p>
     </div>
-
-    <div class="mb-3">
-        <label class="form-label">Email</label>
-        <InputText class="form-control" type="email" @bind-Value="request.Email"/>
-        <ValidationMessage For="() => request.Email"/>
-    </div>
-
-    <div class="mb-3">
-        <label class="form-label">Password</label>
-        <InputText class="form-control" type="password" @bind-Value="request.Password"/>
-        <ValidationMessage For="() => request.Password"/>
-    </div>
-
-    <div class="mb-3">
-        <label class="form-label">Lokation (valgfri)</label>
-        <InputText class="form-control" @bind-Value="request.Location"/>
-    </div>
-
-    <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Opret</button>
-    <a class="btn btn-link" href="login">Har du allerede en bruger? Log ind</a>
-</EditForm>
-
-@if (error is not null)
-{
-    <div class="alert alert-danger mt-3">@error</div>
-}
+</section>
 
 @code {
     private RegisterRequest request = new();
@@ -55,14 +75,22 @@
             await AuthService.RegisterAsync(request);
             Navigation.NavigateTo("events");
         }
-        catch (Exception e)
+        catch (ApiException e)
         {
-            error = $"Kunne ikke oprette bruger: {e.Message}";
+            // Backenden svarer med en fejltekst, fx når emailen allerede er registreret.
+            error = $"Kunne ikke oprette konto: {e.Message}";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Serveren svarer ikke lige nu. Prøv igen om lidt.";
+        }
+        catch (Exception)
+        {
+            error = "Noget gik galt. Prøv igen.";
         }
         finally
         {
             isSubmitting = false;
         }
     }
-
 }

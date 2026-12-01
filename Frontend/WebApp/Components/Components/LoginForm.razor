@@ -4,20 +4,22 @@
 <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="login">
     <DataAnnotationsValidator />
 
-    <div class="flex flex-column gap-sm">
-        <div>
-            <InputText class="form-input"
+    <div class="form">
+        <div class="form-group">
+            <InputText id="login-email"
+                       class="form-control"
                        type="email"
-                       placeholder="Email"
+                       placeholder="Din email"
                        @bind-Value="request.Email" />
 
             <ValidationMessage For="() => request.Email" />
         </div>
 
-        <div>
-            <InputText class="form-input"
+        <div class="form-group">
+            <InputText id="login-password"
+                       class="form-control"
                        type="password"
-                       placeholder="Adgangskode"
+                       placeholder="Din adgangskode"
                        @bind-Value="request.Password" />
 
             <ValidationMessage For="() => request.Password" />

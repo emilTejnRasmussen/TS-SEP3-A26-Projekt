@@ -11,52 +11,54 @@
 </HeadContent>
 
 <section class="register-page">
-    <div class="register-card">
-        <h1 class="register-title">Opret konto</h1>
-        <p class="register-subtitle">Det tager ét minut - Så er du klar til dit første spot.</p>
+    <div class="register-card surface shadow flex flex-column gap-lg">
+        <div>
+            <h1>Opret konto</h1>
+            <p class="text-muted">Det tager ét minut - Så er du klar til dit første spot.</p>
+        </div>
 
-        <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="register-form">
+        <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="form">
             <DataAnnotationsValidator />
 
-            <div class="register-field">
-                <label for="register-name">Navn</label>
-                <InputText id="register-name" class="register-input" placeholder="Dit navn"
+            <div class="form-group">
+                <label class="form-label" for="register-name">Navn</label>
+                <InputText id="register-name" class="form-control" placeholder="Dit navn"
                            autocomplete="name" @bind-Value="request.Name" />
                 <ValidationMessage For="() => request.Name" />
             </div>
 
-            <div class="register-field">
-                <label for="register-email">E-mail</label>
-                <InputText id="register-email" class="register-input" type="email" placeholder="din@mail.dk"
+            <div class="form-group">
+                <label class="form-label" for="register-email">E-mail</label>
+                <InputText id="register-email" class="form-control" type="email" placeholder="din@mail.dk"
                            autocomplete="email" @bind-Value="request.Email" />
                 <ValidationMessage For="() => request.Email" />
             </div>
 
-            <div class="register-field">
-                <label for="register-password">Adgangskode</label>
-                <InputText id="register-password" class="register-input" type="password" placeholder="Mindst 8 tegn"
+            <div class="form-group">
+                <label class="form-label" for="register-password">Adgangskode</label>
+                <InputText id="register-password" class="form-control" type="password" placeholder="Mindst 8 tegn"
                            autocomplete="new-password" @bind-Value="request.Password" />
                 <ValidationMessage For="() => request.Password" />
             </div>
 
-            <div class="register-field">
-                <label for="register-location">Placering (valgfri)</label>
-                <InputText id="register-location" class="register-input" placeholder="Aarhus"
+            <div class="form-group">
+                <label class="form-label" for="register-location">Placering (valgfri)</label>
+                <InputText id="register-location" class="form-control" placeholder="Aarhus"
                            autocomplete="address-level2" @bind-Value="request.Location" />
             </div>
 
             @if (error is not null)
             {
-                <p class="register-error" role="alert">@error</p>
+                <p class="validation-message" role="alert">@error</p>
             }
 
-            <button class="register-submit" type="submit" disabled="@isSubmitting">
+            <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
                 @(isSubmitting ? "Opretter konto…" : "Opret konto")
             </button>
         </EditForm>
 
-        <p class="register-login">
-            Har du allerede en konto? <a href="login">Log ind</a>
+        <p class="text-small text-muted text-center">
+            Har du allerede en konto? <a class="link link-primary" href="login">Log ind</a>
         </p>
     </div>
 </section>

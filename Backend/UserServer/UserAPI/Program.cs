@@ -68,7 +68,7 @@ builder.Services
                     "EventServer address is missing."));
         });
 
-var jwtKey = builder.Configuration["USER_JWT_KEY"]
+var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT signing key is missing.");
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"]

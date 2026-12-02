@@ -87,6 +87,10 @@ packages/
 # Node (Blazor/JS tooling)
 node_modules/
 
+# Restored frontend libraries
+/Frontend/WebApp/wwwroot/lib/
+
+
 # ==========================================
 # Java / Maven / Spring Boot
 # ==========================================

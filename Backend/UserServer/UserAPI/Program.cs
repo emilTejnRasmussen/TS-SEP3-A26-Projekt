@@ -12,16 +12,7 @@ using Service.Interface;
 using UserAPI.ExceptionHandlers;
 using WebApi.Authentication;
 
-DotNetEnv.Env.Load("../../../.env");
-
 var builder = WebApplication.CreateBuilder(args);
-
-var connectionString =
-    $"Host={builder.Configuration["Database:Host"]};" +
-    $"Port={builder.Configuration["Database:Port"]};" +
-    $"Database={builder.Configuration["USER_DB_NAME"]};" +
-    $"Username={builder.Configuration["USER_DB_USER"]};" +
-    $"Password={builder.Configuration["USER_DB_PASSWORD"]}";
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -40,10 +31,14 @@ builder.Services.AddControllers()
             });
         };
     });
+
 builder.Services.AddOpenApi();
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Database connection string is missing.");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
-
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -67,7 +62,7 @@ builder.Services
                     "EventServer address is missing."));
         });
 
-var jwtKey = Environment.GetEnvironmentVariable("USER_JWT_KEY")
+var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT signing key is missing.");
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"]
@@ -130,18 +125,16 @@ if (app.Environment.IsDevelopment() ||
     app.Environment.IsEnvironment("Container"))
     {
         using (var scope = app.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
 
-            await dbContext.Database.MigrateAsync();
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-            /*  
-            CanConnect og skrivning til consollen er fjernet.
-            Hvis migrering er der forbindelse til databasen.
-            */
+        await dbContext.Database.MigrateAsync();
 
-        }
+        /*
+        CanConnect og skrivning til consollen er fjernet.
+        Hvis migrering er der forbindelse til databasen.
+        */
     }
 
 app.UseHttpsRedirection();

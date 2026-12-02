@@ -28,8 +28,6 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: container
-      EVENT_DB_HOST: event-db
-      EVENT_DB_PORT: 5432
       EVENT_DB_NAME: ${EVENT_DB_NAME}
       EVENT_DB_USER: ${EVENT_DB_USER}
       EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD}
@@ -72,12 +70,10 @@ services:
       event-server:
         condition: service_healthy
     environment:
-      USER_DB_NAME: ${USER_DB_NAME}
-      USER_DB_USER: ${USER_DB_USER}
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      ConnectionStrings__DefaultConnection: "Host=user-db;Port=5432;Database=${USER_DB_NAME};Username=${USER_DB_USER};Password=${USER_DB_PASSWORD}"
       ASPNETCORE_ENVIRONMENT: Container
       ASPNETCORE_URLS: http://+:8080
-      USER_JWT_KEY: ${USER_JWT_KEY}
+      Jwt__Key: ${Jwt__Key}
       Grpc__EventServer: http://event-server:9090
     ports:
       - "8081:8080"

@@ -1,4 +1,4 @@
 ﻿namespace Exceptions;
 
-public class EmailAlreadyExistsException(string email) 
-    : Exception($"Email '{email}' is already registered");
+public class EmailAlreadyExistsException(string email, Exception? innerException = null)
+    : Exception($"Email '{email}' is already registered", innerException);

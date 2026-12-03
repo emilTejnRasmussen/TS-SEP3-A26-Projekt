@@ -13,17 +13,26 @@ public class AuthService(
     IUserRepository userRepo,
     IPasswordHasher<User> passwordHasher,
     ITokenService tokenService) : IAuthService
-{ 
+{
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        await EnsureEmailDoesNotExistAsync(request.Email);
+        await EnsureEmailDoesNotExistAsync(request.Email.Trim().ToLowerInvariant());
 
         var user = new User(request.Name, request.Email);
 
         user.HashedPassword = passwordHasher.HashPassword(user, request.Password);
         user.Location = request.Location;
 
-        var createdUser = await userRepo.AddAsync(user);
+        User createdUser;
+        try
+        {
+            createdUser = await userRepo.AddAsync(user);
+        }
+        catch (DuplicateEmailException e)
+        {
+            // The unique index caught a duplicate that slipped past EnsureEmailDoesNotExistAsync (concurrent requests).
+            throw new EmailAlreadyExistsException(user.Email, e);
+        }
 
         var token = tokenService.GenerateToken(createdUser);
 
@@ -35,7 +44,7 @@ public class AuthService(
         User user;
         try
         {
-            user = await userRepo.GetByEmailAsync(request.Email);
+            user = await userRepo.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
         }
         catch (UserNotFoundException)
         {
@@ -62,14 +71,14 @@ public class AuthService(
             throw new InvalidCredentialsException();
         }
     }
-    
-    private async Task EnsureEmailDoesNotExistAsync(string username)
-    {
-        var usernameAlreadyExists = await userRepo.EmailAlreadyExistsAsync(username);
 
-        if (usernameAlreadyExists)
+    private async Task EnsureEmailDoesNotExistAsync(string email)
+    {
+        var emailAlreadyExists = await userRepo.EmailAlreadyExistsAsync(email);
+
+        if (emailAlreadyExists)
         {
-            throw new EmailAlreadyExistsException(username);
+            throw new EmailAlreadyExistsException(email);
         }
     }
 }

@@ -109,11 +109,15 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     }
 
     @Override
-    public void getAllEvents(
-            Empty request,
+    public void getManyEvents(
+            GetManyEventsRequest request,
             StreamObserver<EventListResponse> responseObserver) {
         try {
-            List<Event> events = eventService.getAllEvents();
+            Long hostId = request.hasHostId()
+                    ? request.getHostId()
+                    : null;
+
+            List<Event> events = eventService.getManyEvents(hostId);
 
             EventListResponse.Builder eventListResponseBuilder = EventListResponse.newBuilder();
 

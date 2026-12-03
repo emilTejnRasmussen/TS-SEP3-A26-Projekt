@@ -6,5 +6,5 @@ public interface IEventGrpcClient
 {
     Task<EventResponse> CreateEventAsync(CreateEventRequest request);
     Task<EventResponse> GetEventByIdAsync(long id);
-    Task<List<EventOverviewResponse>> GetManyAsync();
+    Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null);
 }

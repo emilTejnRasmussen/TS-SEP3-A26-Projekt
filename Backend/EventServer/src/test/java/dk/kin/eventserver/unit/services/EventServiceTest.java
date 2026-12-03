@@ -1,0 +1,293 @@
+
+package dk.kin.eventserver.unit.services;
+
+import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.repositories.EventRepository;
+import dk.kin.eventserver.services.EventService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class EventServiceTest {
+
+    @Mock
+    private EventRepository eventRepository;
+
+    @Mock
+    private Validator validator;
+
+    @Mock
+    private ConstraintViolation<Event> violation;
+
+    @InjectMocks
+    private EventService eventService;
+
+    @Nested
+    @DisplayName("createEvent")
+    class CreateEvent {
+
+        private Event event;
+
+        @BeforeEach
+        void setUp() {
+            event = createValidEvent();
+        }
+
+        @Nested
+        class GivenValidEvent {
+
+            @BeforeEach
+            void setUp() {
+                when(validator.validate(event))
+                        .thenReturn(Set.of());
+            }
+
+            @Test
+            void savesAndReturnsEvent() {
+                Event savedEvent = createValidEvent();
+
+                when(eventRepository.save(event))
+                        .thenReturn(savedEvent);
+
+                Event result = eventService.createEvent(event);
+
+                assertAll(
+                        () -> assertThat(result).isSameAs(savedEvent),
+                        () -> verify(validator).validate(event),
+                        () -> verify(eventRepository).save(event)
+                );
+            }
+
+            @Test
+            void propagatesRepositoryFailure() {
+                RuntimeException failure =
+                        new RuntimeException("Database failure");
+
+                when(eventRepository.save(event))
+                        .thenThrow(failure);
+
+                assertThatThrownBy(() ->
+                        eventService.createEvent(event))
+                        .isSameAs(failure);
+            }
+        }
+
+        @Nested
+        class GivenValidationViolations {
+
+            @BeforeEach
+            void setUp() {
+                when(violation.getPropertyPath())
+                        .thenReturn(mock(jakarta.validation.Path.class));
+
+                when(violation.getMessage())
+                        .thenReturn("Invalid event");
+
+                when(validator.validate(event))
+                        .thenReturn(Set.of(violation));
+            }
+
+            @Test
+            void rejectsInvalidEventWithoutSaving() {
+                assertAll(
+                        () -> assertThatThrownBy(() ->
+                                eventService.createEvent(event))
+                                .isInstanceOf(ConstraintViolationException.class)
+                                .satisfies(exception -> {
+                                    var validationException =
+                                            (ConstraintViolationException) exception;
+
+                                    assertThat(validationException
+                                            .getConstraintViolations())
+                                            .containsExactly(violation);
+                                }),
+
+                        () -> verify(validator).validate(event),
+
+                        () -> verifyNoInteractions(eventRepository)
+                );
+            }
+        }
+
+        @Nested
+        class GivenInvalidDate {
+
+            @BeforeEach
+            void setUp() {
+                when(validator.validate(event))
+                        .thenReturn(Set.of());
+            }
+
+            @Test
+            void rejectsDateInPast() {
+                event.setDateTime(
+                        LocalDateTime.now().minusDays(1));
+
+                assertRejectedDate();
+            }
+
+            @Test
+            void rejectsCurrentDateTime() {
+                event.setDateTime(LocalDateTime.now());
+
+                assertRejectedDate();
+            }
+
+            private void assertRejectedDate() {
+                assertAll(
+                        () -> assertThatThrownBy(() ->
+                                eventService.createEvent(event))
+                                .isInstanceOf(IllegalArgumentException.class)
+                                .hasMessage(
+                                        "Event date must be in the future"),
+
+                        () -> verifyNoInteractions(eventRepository)
+                );
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("getManyEvents")
+    class GetManyEvents {
+
+        @Nested
+        class GivenNoHostId {
+
+            @Test
+            void returnsAllEvents() {
+                List<Event> events = List.of(
+                        createValidEvent(),
+                        createValidEvent()
+                );
+
+                when(eventRepository.findAll())
+                        .thenReturn(events);
+
+                List<Event> result =
+                        eventService.getManyEvents(null);
+
+                assertAll(
+                        () -> assertThat(result)
+                                .containsExactlyElementsOf(events),
+
+                        () -> verify(eventRepository).findAll(),
+
+                        () -> verifyNoMoreInteractions(eventRepository)
+                );
+            }
+
+            @Test
+            void returnsEmptyListWhenNoEventsExist() {
+                when(eventRepository.findAll())
+                        .thenReturn(List.of());
+
+                List<Event> result =
+                        eventService.getManyEvents(null);
+
+                assertAll(
+                        () -> assertThat(result).isEmpty(),
+                        () -> verify(eventRepository).findAll()
+                );
+            }
+        }
+
+        @Nested
+        class GivenHostId {
+
+            private static final long HOST_ID = 1L;
+
+            @Test
+            void returnsOneMatchingEvent() {
+                List<Event> events =
+                        List.of(createValidEvent());
+
+                when(eventRepository.findByHostIdsContaining(HOST_ID))
+                        .thenReturn(events);
+
+                List<Event> result =
+                        eventService.getManyEvents(HOST_ID);
+
+                assertAll(
+                        () -> assertThat(result)
+                                .containsExactlyElementsOf(events),
+
+                        () -> verify(eventRepository)
+                                .findByHostIdsContaining(HOST_ID),
+
+                        () -> verifyNoMoreInteractions(eventRepository)
+                );
+            }
+
+            @Test
+            void returnsMultipleMatchingEvents() {
+                List<Event> events = List.of(
+                        createValidEvent(),
+                        createValidEvent()
+                );
+
+                when(eventRepository.findByHostIdsContaining(HOST_ID))
+                        .thenReturn(events);
+
+                List<Event> result =
+                        eventService.getManyEvents(HOST_ID);
+
+                assertAll(
+                        () -> assertThat(result)
+                                .containsExactlyElementsOf(events),
+
+                        () -> verify(eventRepository)
+                                .findByHostIdsContaining(HOST_ID)
+                );
+            }
+
+            @Test
+            void returnsEmptyListWhenNoEventsMatch() {
+                when(eventRepository.findByHostIdsContaining(HOST_ID))
+                        .thenReturn(List.of());
+
+                List<Event> result =
+                        eventService.getManyEvents(HOST_ID);
+
+                assertAll(
+                        () -> assertThat(result).isEmpty(),
+
+                        () -> verify(eventRepository)
+                                .findByHostIdsContaining(HOST_ID)
+                );
+            }
+        }
+    }
+
+    private Event createValidEvent() {
+        Event event = new Event();
+
+        event.setTitle("Test event");
+        event.setShortDescription("Short description");
+        event.setLongDescription("Long description");
+        event.setLocation("Aarhus");
+        event.setMaxParticipants(10);
+        event.setDateTime(LocalDateTime.now().plusDays(1));
+        event.setHostIds(new HashSet<>(Set.of(1L)));
+
+        return event;
+    }
+}

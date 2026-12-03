@@ -1,0 +1,151 @@
+using System.Net;
+using System.Net.Http.Json;
+using DTO.Auth;
+using Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Tests_UserServer.Register;
+
+// Integration: vertikalt snit HTTP -> controller -> service -> repository -> database.
+public class RegisterUserApiTests
+{
+    private const string RegisterUrl = "/api/v1/auth/register";
+    private const string LoginUrl = "/api/v1/auth/login";
+
+    private UserApiFactory factory = null!;
+    private HttpClient client = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        factory = new UserApiFactory();
+        factory.CreateDbContext();
+        client = factory.CreateClient();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        client.Dispose();
+        factory.Dispose();
+    }
+
+    private static object Body(string name = "Anna", string email = "anna@example.com",
+        string password = "Test1234", string? location = null) =>
+        new { name, email, password, location };
+
+    private Task<HttpResponseMessage> Register(object body) => client.PostAsJsonAsync(RegisterUrl, body);
+
+    private int UserCount() => factory.CreateDbContext().Users.Count();
+
+    // REG-01
+    [Test]
+    public async Task Register_ValidRequest_Returns201AndStoresUser()
+    {
+        // Act
+        var response = await Register(Body());
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var stored = factory.CreateDbContext().Users.Single();
+        Assert.That(stored.Email, Is.EqualTo("anna@example.com"));
+        Assert.That(stored.HashedPassword, Is.Not.EqualTo("Test1234"));
+    }
+
+    // REG-02
+    [Test]
+    public async Task Register_DuplicateEmail_Returns409AndCreatesNoUser()
+    {
+        // Arrange
+        await Register(Body());
+
+        // Act
+        var response = await Register(Body(name: "Anden"));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(UserCount(), Is.EqualTo(1));
+    }
+
+    // REG-02: svaret må ikke indeholde e-mailen
+    [Test]
+    public async Task Register_DuplicateEmail_ResponseDoesNotExposeEmail()
+    {
+        // Arrange
+        await Register(Body());
+
+        // Act
+        var body = await (await Register(Body())).Content.ReadAsStringAsync();
+
+        // Assert
+        Assert.That(body, Does.Not.Contain("anna@example.com"));
+    }
+
+    // REG-02 boundary: samme e-mail med andre store/små bogstaver
+    [Test]
+    public async Task Register_SameEmailDifferentCase_Returns409()
+    {
+        // Arrange
+        await Register(Body(email: "anna@example.com"));
+
+        // Act
+        var response = await Register(Body(email: "Anna@Example.com"));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
+    // REG-03 til REG-07 (EP): ugyldigt input afvises før databasen
+    [TestCase("", "anna@example.com", "Test1234", TestName = "REG-03 uden navn")]
+    [TestCase("Anna", "", "Test1234", TestName = "REG-04 uden e-mail")]
+    [TestCase("Anna", "anna.dk", "Test1234", TestName = "REG-05 ugyldig e-mail")]
+    [TestCase("Anna", "anna@example.com", "", TestName = "REG-06 uden adgangskode")]
+    [TestCase("Anna", "anna@example.com", "1234567", TestName = "REG-07 adgangskode 7 tegn")]
+    public async Task Register_InvalidInput_Returns400AndCreatesNoUser(string name, string email, string password)
+    {
+        // Act
+        var response = await Register(Body(name, email, password));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(UserCount(), Is.Zero);
+    }
+
+    // REG-07 BVA: 8 tegn er første gyldige værdi
+    [Test]
+    public async Task Register_PasswordOfEightCharacters_Returns201()
+    {
+        var response = await Register(Body(password: "12345678"));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+    }
+
+    // REG-13: databasen skal selv forhindre dubletter, når to requests kommer samtidigt
+    [Test]
+    public void Database_TwoUsersWithSameEmail_IsRejected()
+    {
+        // Arrange
+        var db = factory.CreateDbContext();
+        db.Users.Add(new User("Anna", "anna@example.com") { HashedPassword = "x" });
+        db.Users.Add(new User("Anna", "anna@example.com") { HashedPassword = "x" });
+
+        // Act + Assert
+        Assert.Throws<DbUpdateException>(() => db.SaveChanges());
+    }
+
+    // REG-14
+    [Test]
+    public async Task Login_AfterRegister_Returns200WithToken()
+    {
+        // Arrange
+        await Register(Body());
+
+        // Act
+        var response = await client.PostAsJsonAsync(LoginUrl, new { email = "anna@example.com", password = "Test1234" });
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.That(auth!.Token, Is.Not.Empty);
+    }
+}

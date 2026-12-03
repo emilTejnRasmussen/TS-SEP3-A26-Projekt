@@ -6,6 +6,15 @@
     display: grid;
     place-items: center;
     padding: var(--spacing-2xl) var(--spacing-md);
+}
+
+/* The image covers the whole window, also behind the transparent navbar.
+   Fixed + z-index -1 so it does not depend on the navbar's height (107px desktop, 88px mobile). */
+.register-page::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
     background:
         linear-gradient(180deg, rgb(10 15 31 / 45%) 0%, rgb(10 15 31 / 85%) 100%),
         url("assets/hero-background.png") center / cover no-repeat,

@@ -1,5 +1,6 @@
 @page "/events/create"
 @inject IEventService EventService
+@using WebApp.Components.Components
 
 <PageTitle>Opret begivenhed</PageTitle>
 
@@ -59,7 +60,7 @@
     <NotAuthorized>
         <div class="alert alert-info">
             Du skal være logget ind for at oprette en begivenhed.
-            <a href="login">Log ind</a> eller <a href="register">opret en bruger</a>.
+            <a href="@AuthNavigationHelper.GetLoginUrl("/events/create")">Log ind</a> eller <a href="@AuthNavigationHelper.GetRegisterUrl("/events/create")">opret en bruger</a>.
         </div>
     </NotAuthorized>
 </AuthorizeView>

@@ -1,4 +1,5 @@
 @page "/register"
+@using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 
@@ -58,12 +59,15 @@
         </EditForm>
 
         <p class="text-small text-muted text-center">
-            Har du allerede en konto? <a class="link link-primary" href="login">Log ind</a>
+            Har du allerede en konto? <a class="link link-primary" href="@AuthNavigationHelper.GetLoginUrl(ReturnUrl)">Log ind</a>
         </p>
     </div>
 </section>
 
 @code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string ReturnUrl { get; set; }
+    
     private RegisterRequest request = new();
     private string? error;
     private bool isSubmitting;
@@ -75,7 +79,7 @@
         try
         {
             await AuthService.RegisterAsync(request);
-            Navigation.NavigateTo("events");
+            Navigation.NavigateTo(AuthNavigationHelper.GetSafeReturnUrl(ReturnUrl));
         }
         catch (ApiException e)
         {

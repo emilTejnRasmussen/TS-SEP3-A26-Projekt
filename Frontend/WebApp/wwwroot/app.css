@@ -171,7 +171,7 @@ END OF AI DESIGN INSTRUCTIONS
 
     /* Layout */
     --content-max-width: 1520px;
-    --navbar-height: 72px;
+    --navbar-height: 107px; /* measured: page-container padding 2 × 32px + nav content 43px */
 
     /* Effects */
     --transition-fast: 150ms ease;
@@ -260,6 +260,11 @@ textarea:focus-visible,
 select:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
+}
+
+/* FocusOnNavigate (Routes.razor) moves focus to the page's h1 for screen readers; the heading is not interactive, so no focus ring. */
+h1:focus {
+    outline: none;
 }
 
 button:disabled,
@@ -804,6 +809,27 @@ textarea.form-control {
     content: "An error has occurred.";
 }
 
+/* Hidden until Blazor shows it on an unhandled error (MainLayout.razor). */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    padding: var(--spacing-sm) var(--spacing-lg);
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border-top: 1px solid var(--color-error);
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    top: var(--spacing-sm);
+    right: var(--spacing-md);
+    cursor: pointer;
+}
+
 
 /* =====================================================
    12. RESPONSIVE UTILITIES
@@ -826,6 +852,10 @@ textarea.form-control {
 }
 
 @media (max-width: 768px) {
+    :root {
+        --navbar-height: 88px; /* smaller page-container padding, no buttons */
+    }
+
     .page-container {
         padding: var(--spacing-lg);
     }

@@ -1,0 +1,159 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Services.Exceptions;
+using UserAPI.ExceptionHandlers;
+
+namespace Tests_UserServer.ExceptionHandlers;
+
+public class GlobalExceptionHandlerTests
+{
+    public abstract class TestContext
+    {
+        protected GlobalExceptionHandler handler = null!;
+        protected DefaultHttpContext context = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            handler = new GlobalExceptionHandler(
+                NullLogger<GlobalExceptionHandler>.Instance);
+
+            context = new DefaultHttpContext();
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = "/api/v1/auth/login";
+            context.Response.Body = new MemoryStream();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            context.Response.Body.Dispose();
+        }
+
+        protected async Task<bool> HandleAsync(Exception exception)
+        {
+            return await handler.TryHandleAsync(
+                context,
+                exception,
+                CancellationToken.None);
+        }
+
+        protected async Task<string> ReadResponseBodyAsync()
+        {
+            context.Response.Body.Position = 0;
+
+            using var reader = new StreamReader(
+                context.Response.Body,
+                leaveOpen: true);
+
+            return await reader.ReadToEndAsync();
+        }
+    }
+
+    [TestFixture]
+    public class GivenInvalidCredentials : TestContext
+    {
+        [Test]
+        public async Task HandlesException()
+        {
+            var result = await HandleAsync(
+                new InvalidCredentialsException());
+
+            Assert.That(result, Is.True);
+        }
+
+        [Test]
+        public async Task ReturnsUnauthorized()
+        {
+            await HandleAsync(new InvalidCredentialsException());
+
+            Assert.That(
+                context.Response.StatusCode,
+                Is.EqualTo(StatusCodes.Status401Unauthorized));
+        }
+
+        [Test]
+        public async Task ReturnsGenericErrorMessage()
+        {
+            await HandleAsync(new InvalidCredentialsException());
+
+            var body = await ReadResponseBodyAsync();
+
+            using var json = JsonDocument.Parse(body);
+
+            var error = json.RootElement
+                .GetProperty("error")
+                .GetString();
+
+            Assert.That(
+                error,
+                Is.EqualTo("Invalid username or password"));
+        }
+
+        [Test]
+        public async Task ReturnsJsonResponse()
+        {
+            await HandleAsync(new InvalidCredentialsException());
+
+            Assert.That(
+                context.Response.ContentType,
+                Does.StartWith("application/json"));
+        }
+
+        [Test]
+        public async Task DoesNotReturnToken()
+        {
+            await HandleAsync(new InvalidCredentialsException());
+
+            var body = await ReadResponseBodyAsync();
+
+            using var json = JsonDocument.Parse(body);
+
+            Assert.That(
+                json.RootElement.TryGetProperty("token", out _),
+                Is.False);
+        }
+    }
+
+    [TestFixture]
+    public class GivenUnexpectedException : TestContext
+    {
+        [Test]
+        public async Task ReturnsInternalServerError()
+        {
+            await HandleAsync(
+                new InvalidOperationException("Internal failure"));
+
+            Assert.That(
+                context.Response.StatusCode,
+                Is.EqualTo(
+                    StatusCodes.Status500InternalServerError));
+        }
+
+        [Test]
+        public async Task DoesNotExposeInternalExceptionMessage()
+        {
+            const string internalMessage =
+                "Sensitive internal implementation details";
+
+            await HandleAsync(
+                new InvalidOperationException(internalMessage));
+
+            var body = await ReadResponseBodyAsync();
+
+            using var json = JsonDocument.Parse(body);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    body,
+                    Does.Not.Contain(internalMessage));
+
+                Assert.That(
+                    json.RootElement.GetProperty("error").GetString(),
+                    Is.EqualTo("An unexpected error occurred"));
+            });
+        }
+    }
+}

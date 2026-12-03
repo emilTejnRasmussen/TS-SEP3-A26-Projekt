@@ -1,0 +1,49 @@
+.profile-menu-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-2xl);
+    color: var(--color-text);
+    cursor: pointer;
+    list-style: none;
+    background-color: transparent;
+    border: 0;
+}
+
+.profile-menu-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.profile-menu-trigger::marker {
+    content: "";
+}
+
+.profile-menu-trigger:hover {
+    color: var(--color-primary);
+}
+
+.nav-links ::deep .link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--font-size-lg);
+    line-height: 1.5;
+    padding-block: var(--spacing-sm);
+}
+
+.nav-links ::deep .link::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background-color: var(--color-primary);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform var(--transition-fast);
+}
+
+.nav-links ::deep .link.active::after {
+    transform: scaleX(1);
+}

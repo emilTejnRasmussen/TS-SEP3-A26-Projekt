@@ -1,47 +1,836 @@
-html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+@import url("/lib/bootstrap-icons/font/bootstrap-icons.min.css");
+
+/*
+=========================================================
+AI DESIGN INSTRUCTIONS – FRONTEND STYLING
+=========================================================
+
+When designing, implementing or modifying frontend components,
+follow these guidelines and inspect the actual app.css first.
+
+DESIGN PRINCIPLES
+-----------------
+- Treat app.css as the application's shared design system.
+- Prefer combining existing general-purpose classes.
+- Do not create classes just because an element belongs to a
+  particular component or page.
+- Links should use the shared link styling; buttons should use
+  the shared button styling, regardless of where they appear.
+- Component-specific classes should primarily describe unique
+  structure or behaviour, not repeat global visual styling.
+- Keep HTML and CSS simple, consistent and maintainable.
+
+DESIGN TOKENS
+-------------
+Use the variables defined in :root for colours, typography,
+spacing, borders, radii, layout and transitions.
+Do not hardcode a value when an appropriate token exists.
+Do not change global tokens to solve a local component issue.
+
+REUSABLE CLASSES
+----------------
+Check app.css before adding CSS. The shared classes include:
+
+- Layout: page-container, section, section-header
+- Flex: flex, flex-column, flex-center, flex-between,
+  flex-wrap, flex-1
+- Alignment: align-center, align-start, align-end,
+  align-stretch, justify-center, justify-end
+- Spacing: gap-xs, gap-sm, gap-md, gap-lg, gap-xl
+- Grid: grid, grid-2, grid-3, grid-4
+- Sizing: w-full, max-width
+- Typography: text-muted, text-primary, text-accent,
+  text-small, text-xs, text-center, text-left, text-right
+- Links: link, link-muted, link-primary, link.active,
+  link.disabled
+- Buttons: btn, btn-primary, btn-secondary,
+  btn-outline, btn-ghost
+- Surfaces: surface, surface-hover, card, card-body,
+  card-header, card-footer
+- Forms: form-group, form-label, form-control,
+  form-check, form-check-input
+- Badges: badge, badge-primary, badge-accent,
+  badge-neutral, badge-success
+- Borders: divider, border, border-top, border-bottom
+- Other: rounded, rounded-full, shadow, sticky, relative,
+  hide-mobile, show-mobile
+
+The list is a guide, not a substitute for checking the current
+stylesheet and the actual behaviour of each class.
+
+ADDING CSS
+----------
+1. First try to compose the required result from existing
+   classes and semantic HTML.
+2. If a missing behaviour or layout utility would be useful
+   across multiple components, add one generic class to app.css.
+3. Add a component-specific class only for genuinely unique
+   structure, layout or interaction.
+4. Avoid aliases, duplicate utilities and classes that differ
+   only by component name.
+5. Do not add a generic class speculatively; add it when there
+   is a real use case.
+
+RESPONSIVENESS AND ACCESSIBILITY
+-------------------------------
+- Support desktop, tablet and mobile layouts.
+- Reuse the shared breakpoints and responsive utilities.
+- Use flexible sizing where appropriate.
+- Preserve semantic HTML and keyboard interaction.
+- Provide visible focus states and distinguish disabled states.
+- Do not rely on colour alone to communicate state.
+
+RESTRICTIONS
+------------
+- Do not use inline styles.
+- Do not duplicate rules already present in app.css.
+- Do not introduce a new CSS framework or library without need.
+- Do not create a component stylesheet without a clear reason.
+- Do not remove or overwrite existing styles without checking
+  what they are used for.
+- Be aware of existing framework styles (for example Bootstrap)
+  and avoid accidental class-name conflicts.
+
+IMPLEMENTATION SUMMARY
+----------------------
+When implementing a component, briefly state:
+- Which shared classes are reused.
+- Whether any new CSS was added and why it is reusable or
+  genuinely component-specific.
+
+GOAL
+----
+Most UI should be built by combining a relatively small set of
+shared design tokens and general-purpose classes. Components
+should not need their own versions of common links, buttons,
+spacing, typography or layout styles.
+
+=========================================================
+END OF AI DESIGN INSTRUCTIONS
+=========================================================
+*/
+
+/* =====================================================
+   1. DESIGN TOKENS
+   ===================================================== */
+
+:root {
+    /* Colours */
+    --color-background: #0A0F1F;
+    --color-surface: #121A2E;
+    --color-surface-hover: #1A2440;
+    --color-surface-active: #27324D;
+
+    --color-primary: #2DD4D4;
+    --color-primary-hover: #20BABA;
+
+    --color-accent: #FF6B5B;
+    --color-accent-hover: #F45143;
+
+    --color-secondary-accent: #B6F23D;
+
+    --color-text: #F4F6FB;
+    --color-text-muted: #9AA7C0;
+    --color-text-disabled: #596780;
+
+    --color-border: #27324D;
+    --color-error: #FF6B5B;
+    --color-success: #B6F23D;
+
+    /* Typography */
+    --font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.125rem;
+    --font-size-xl: 1.5rem;
+    --font-size-2xl: 2rem;
+    --font-size-3xl: 2.5rem;
+
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    /* Spacing */
+    --spacing-xs: 0.25rem;
+    --spacing-sm: 0.5rem;
+    --spacing-md: 1rem;
+    --spacing-lg: 1.5rem;
+    --spacing-xl: 2rem;
+    --spacing-2xl: 3rem;
+
+    /* Borders */
+    --border-width: 1px;
+    --border-radius-sm: 0.375rem;
+    --border-radius-md: 0.75rem;
+    --border-radius-lg: 1rem;
+    --border-radius-xl: 1.25rem;
+    --border-radius-full: 999px;
+
+    /* Layout */
+    --content-max-width: 1520px;
+    --navbar-height: 72px;
+
+    /* Effects */
+    --transition-fast: 150ms ease;
+    --transition-normal: 250ms ease;
 }
 
-a, .btn-link {
-    color: #006bb7;
+
+/* =====================================================
+   2. GLOBAL STYLES
+   ===================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+
+    font-family: var(--font-family);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+
+    color: var(--color-text);
+    background-color: var(--color-background);
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.link {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+}
+
+.link:hover {
+    color: var(--color-text);
+}
+
+.link-muted {
+    color: var(--color-text-muted);
+}
+
+.link-primary,
+.link.active {
+    color: var(--color-primary);
+}
+
+.link.disabled,
+.link[aria-disabled="true"] {
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+
+/* =====================================================
+   3. TYPOGRAPHY
+   ===================================================== */
+
+h1, h2, h3, h4, h5, h6 {
+    margin-top: 0;
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.2;
+}
+
+h1 {
+    font-size: var(--font-size-3xl);
+}
+
+h2 {
+    font-size: var(--font-size-2xl);
+}
+
+h3 {
+    font-size: var(--font-size-xl);
+}
+
+h4 {
+    font-size: var(--font-size-lg);
+}
+
+p {
+    margin-top: 0;
+}
+
+.text-muted {
+    color: var(--color-text-muted);
+}
+
+.text-primary {
+    color: var(--color-primary);
+}
+
+.text-accent {
+    color: var(--color-accent);
+}
+
+.text-small {
+    font-size: var(--font-size-sm);
+}
+
+.text-xs {
+    font-size: var(--font-size-xs);
+}
+
+.text-center {
+    text-align: center;
+}
+
+.text-left {
+    text-align: left;
+}
+
+.text-right {
+    text-align: right;
+}
+
+
+/* =====================================================
+   4. LAYOUT AND UTILITIES
+   ===================================================== */
+
+.logo {
+    height: 40px;
+    width: auto;
+}
+
+.page-container {
+    width: 100%;
+    max-width: var(--content-max-width);
+    margin: 0 auto;
+    padding: var(--spacing-xl);
+}
+
+.section {
+    margin-bottom: var(--spacing-2xl);
+}
+
+.section-header {
+    margin-bottom: var(--spacing-lg);
+}
+
+/* Flex */
+
+.flex {
+    display: flex;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.flex-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.flex-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.flex-wrap {
+    flex-wrap: wrap;
+}
+
+.flex-1 {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Alignment */
+
+.align-center {
+    align-items: center;
+}
+
+.align-start {
+    align-items: flex-start;
+}
+
+.align-end {
+    align-items: flex-end;
+}
+
+.align-stretch {
+    align-items: stretch;
+}
+
+.justify-center {
+    justify-content: center;
+}
+
+.justify-end {
+    justify-content: flex-end;
+}
+
+/* Gaps */
+
+.gap-xs {
+    gap: var(--spacing-xs);
+}
+
+.gap-sm {
+    gap: var(--spacing-sm);
+}
+
+.gap-md {
+    gap: var(--spacing-md);
+}
+
+.gap-lg {
+    gap: var(--spacing-lg);
+}
+
+.gap-xl {
+    gap: var(--spacing-xl);
+}
+
+/* Grid */
+
+.grid {
+    display: grid;
+    gap: var(--spacing-lg);
+}
+
+.grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Sizing and positioning */
+
+.w-full {
+    width: 100%;
+}
+
+.max-width {
+    max-width: var(--content-max-width);
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+}
+
+.relative {
+    position: relative;
+}
+
+/* Dropdown panels */
+
+.dropdown-panel {
+    position: absolute;
+    top: calc(100% + var(--spacing-sm));
+    right: 0;
+    z-index: 100;
+
+    min-width: 240px;
+    padding: var(--spacing-lg);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.dropdown-panel summary {
+    cursor: pointer;
+}
+
+/* =====================================================
+   5. SURFACES AND CARDS
+   ===================================================== */
+
+.surface {
+    background-color: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+}
+
+.surface-hover {
+    transition:
+            background-color var(--transition-fast),
+            border-color var(--transition-fast);
+}
+
+.surface-hover:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-primary);
+}
+
+.card {
+    background-color: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+}
+
+.card-body {
+    padding: var(--spacing-lg);
+}
+
+.card-header {
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.card-footer {
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-top: var(--border-width) solid var(--color-border);
+}
+
+.rounded {
+    border-radius: var(--border-radius-md);
+}
+
+.rounded-full {
+    border-radius: var(--border-radius-full);
+}
+
+.shadow {
+    box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+}
+
+
+
+/* =====================================================
+   6. BUTTONS
+   ===================================================== */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-sm);
+
+    padding: var(--spacing-sm) var(--spacing-lg);
+
+    border: var(--border-width) solid transparent;
+    border-radius: var(--border-radius-md);
+
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+
+    text-decoration: none;
+    white-space: nowrap;
+
+    transition:
+            background-color var(--transition-fast),
+            border-color var(--transition-fast),
+            color var(--transition-fast);
 }
 
 .btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    background-color: var(--color-accent);
+    color: #0A0F1F;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.btn-primary:hover {
+    background-color: var(--color-accent-hover);
+    color: #0A0F1F;
 }
 
-.content {
-    padding-top: 1.1rem;
+.btn-primary:disabled {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #0A0F1F;
 }
 
-h1:focus {
+.btn-secondary {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+    border-color: var(--color-border);
+}
+
+.btn-secondary:hover {
+    background-color: var(--color-surface-active);
+    color: var(--color-text);
+}
+
+.btn-outline {
+    background-color: transparent;
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.btn-outline:hover {
+    background-color: var(--color-primary);
+    color: var(--color-background);
+}
+
+.btn-ghost {
+    background-color: transparent;
+    color: var(--color-text-muted);
+}
+
+.btn-ghost:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+.btn:disabled,
+.btn.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+
+/* =====================================================
+   7. FORMS
+   ===================================================== */
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.form-label {
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.form-control {
+    width: 100%;
+    padding: var(--spacing-sm) var(--spacing-md);
+
+    color: var(--color-text);
+    background-color: var(--color-surface);
+
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--border-radius-md);
+
     outline: none;
+
+    transition: border-color var(--transition-fast);
 }
+
+.form-control::placeholder {
+    color: var(--color-text-muted);
+}
+
+.form-control:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgb(45 212 212 / 15%);
+}
+
+.form-control:disabled {
+    opacity: 0.5;
+}
+
+textarea.form-control {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+.form-check-input {
+    accent-color: var(--color-primary);
+}
+
+
+/* =====================================================
+   8. BADGES AND TAGS
+   ===================================================== */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: var(--spacing-xs) var(--spacing-sm);
+
+    border-radius: var(--border-radius-full);
+
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+
+    white-space: nowrap;
+}
+
+.badge-primary {
+    color: var(--color-primary);
+    background-color: rgb(45 212 212 / 12%);
+}
+
+.badge-accent {
+    color: var(--color-accent);
+    background-color: rgb(255 107 91 / 12%);
+}
+
+.badge-neutral {
+    color: var(--color-text-muted);
+    background-color: var(--color-surface-hover);
+}
+
+.badge-success {
+    color: var(--color-secondary-accent);
+    background-color: rgb(182 242 61 / 12%);
+}
+
+
+/* Navigation uses the shared .link and .btn classes.
+   Keep component-specific navigation layout in the component
+   only when its structure requires it. */
+
+
+/* =====================================================
+   10. SEPARATORS AND BORDERS
+   ===================================================== */
+
+.divider {
+    width: 100%;
+    height: 1px;
+    background-color: var(--color-border);
+}
+
+.border {
+    border: var(--border-width) solid var(--color-border);
+}
+
+.border-top {
+    border-top: var(--border-width) solid var(--color-border);
+}
+
+.border-bottom {
+    border-bottom: var(--border-width) solid var(--color-border);
+}
+
+
+/* =====================================================
+   11. VALIDATION AND ERROR HANDLING
+   ===================================================== */
 
 .valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+    outline: 1px solid var(--color-success);
 }
 
 .invalid {
-    outline: 1px solid #e50000;
+    outline: 1px solid var(--color-error);
 }
 
 .validation-message {
-    color: #e50000;
+    color: var(--color-error);
+    font-size: var(--font-size-sm);
 }
 
 .blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    background:
+            url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODg2IDkzLjgwNzJMMjM2LjMzOCA5My4wMTYyIDIzNi44NTggOTIuMTMxNCAyNTkuNDczIDUzLjYyOTQgMjU5Ljk2MSA1Mi43OTg1IDI2MC40MDcgNTIuMjY1OCAyNjEuMiA1MS40ODM3IDI2Mi4yOTYgNTEgMjYzLjUwNiA1MVpNMjYzLjU4NiA2Ni4wMTgzQzI2MC43MzcgNjYuMDE4MyAyNTkuMzEzIDY3LjEyNDUgMjU5LjMxMyA2OS4zMzcgMjU5LjMxMyA2OS42MTAyIDI1OS4zMzIgNjkuODYwOCAyNTkuMzcxIDcwLjA4ODdMMjYxLjc5NSA4NC4wMTYxIDI2NS4zOCA4NCAyNjcuODIxIDY5Ljc0NzVDMjY3Ljg2IDY5LjczMDkgMjY3Ljg3OSA2OS41ODc3IDI2Ny44NzkgNjkuMzE3OSAyNjcuODc5IDY3LjExODIgMjY2LjQ0OCA2Ni4wMTgzIDI2My41ODYgNjYuMDE4M1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=)
+            no-repeat 1rem/1.8rem,
+            #b32121;
+
     padding: 1rem 1rem 1rem 3.7rem;
     color: white;
 }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
+.blazor-error-boundary::after {
+    content: "An error has occurred.";
+}
+
+
+/* =====================================================
+   12. RESPONSIVE UTILITIES
+   ===================================================== */
+
+@media (max-width: 992px) {
+    .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 769px) {
+    .show-mobile {
+        display: none !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .page-container {
+        padding: var(--spacing-lg);
+    }
+
+    h1 {
+        font-size: var(--font-size-2xl);
+    }
+
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+        grid-template-columns: 1fr;
+    }
+
+    .hide-mobile {
+        display: none !important;
+    }
+}

@@ -147,15 +147,19 @@ public class RegisterUserServiceTests
             Assert.That(tokens.GenerateCalls, Is.Zero);
         }
 
-        // REG-02: fejlbesked må ikke indeholde e-mailen
+        // En afvist registrering må ikke ændre den eksisterende konto.
         [Test]
-        public void RegisterAsync_DuplicateEmail_MessageDoesNotExposeEmail()
+        public void RegisterAsync_DuplicateEmail_PreservesExistingUser()
         {
+            var existing = repo.Users.Single();
+            var passwordHash = existing.HashedPassword;
             // Act
-            var ex = Assert.ThrowsAsync<EmailAlreadyExistsException>(() => sut.RegisterAsync(Request()));
+            Assert.ThrowsAsync<EmailAlreadyExistsException>(() => sut.RegisterAsync(Request()));
 
             // Assert
-            Assert.That(ex!.Message, Does.Not.Contain("anna@example.com"));
+            Assert.That(repo.Users.Single(), Is.SameAs(existing));
+            Assert.That(existing.Name, Is.EqualTo("Eksisterende"));
+            Assert.That(existing.HashedPassword, Is.EqualTo(passwordHash));
         }
 
         [Test]

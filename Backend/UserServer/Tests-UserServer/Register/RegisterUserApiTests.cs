@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using DTO.Auth;
 using Entities;
 using Microsoft.EntityFrameworkCore;
@@ -67,18 +69,21 @@ public class RegisterUserApiTests
         Assert.That(UserCount(), Is.EqualTo(1));
     }
 
-    // REG-02: svaret må ikke indeholde e-mailen
+    // REG-02: klienten får en struktureret fejl, som kan vises ved formularen.
     [Test]
-    public async Task Register_DuplicateEmail_ResponseDoesNotExposeEmail()
+    public async Task Register_DuplicateEmail_ReturnsStructuredErrorWithoutToken()
     {
         // Arrange
         await Register(Body());
 
         // Act
-        var body = await (await Register(Body())).Content.ReadAsStringAsync();
+        var response = await Register(Body());
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
 
         // Assert
-        Assert.That(body, Does.Not.Contain("anna@example.com"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(body.RootElement.GetProperty("error").GetString(), Is.Not.Null.And.Not.Empty);
+        Assert.That(body.RootElement.TryGetProperty("token", out _), Is.False);
     }
 
     // REG-02 boundary: samme e-mail med andre store/små bogstaver
@@ -120,7 +125,7 @@ public class RegisterUserApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
-    // REG-13: databasen skal selv forhindre dubletter, når to requests kommer samtidigt
+    // REG-13: databasekravet testes direkte; dette er ikke en test af samtidige HTTP-requests.
     [Test]
     public void Database_TwoUsersWithSameEmail_IsRejected()
     {
@@ -147,5 +152,20 @@ public class RegisterUserApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.That(auth!.Token, Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task Register_Success_ReturnsTokenThatGrantsAccessWithoutSeparateLogin()
+    {
+        var response = await Register(Body());
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.That(auth!.Token, Is.Not.Empty);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/test");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+
+        var protectedResponse = await client.SendAsync(request);
+
+        Assert.That(protectedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 }

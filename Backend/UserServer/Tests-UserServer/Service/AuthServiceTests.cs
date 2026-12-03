@@ -2,7 +2,6 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
-using Repository.Exceptions;
 using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
@@ -222,20 +221,17 @@ public class AuthServiceTests
     }
 
     [Test]
-    public void Login_UnknownEmail_ThrowsUserNotFoundException()
+    public void Login_UnknownEmail_ThrowsInvalidCredentialsWithoutExposingEmail()
     {
-        // Documents how the code behaves today: the repository throws UserNotFoundException for an unknown email,
-        // so the "?? throw new InvalidCredentialsException()" in AuthService.LoginAsync is never reached.
-        // The API therefore answers 404 here and not 401 (which also says that the email does not exist).
-        var ex = Assert.ThrowsAsync<UserNotFoundException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
+        var ex = Assert.ThrowsAsync<InvalidCredentialsException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
 
-        Assert.That(ex!.Message, Does.Contain("findes-ikke@example.com"));
+        Assert.That(ex!.Message, Is.EqualTo("Invalid username or password"));
     }
 
     [Test]
     public void Login_UnknownEmail_GeneratesNoToken()
     {
-        Assert.ThrowsAsync<UserNotFoundException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
+        Assert.ThrowsAsync<InvalidCredentialsException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
 
         Assert.That(tokens.GenerateCalls, Is.Zero);
     }

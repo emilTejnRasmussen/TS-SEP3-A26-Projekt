@@ -38,4 +38,15 @@ public class EventsController(IEventService eventService) : ApiControllerBase
 
         return Ok(response);
     }
+    
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMyEvents()
+    {
+        var userId = User.GetUserId();
+
+        var response = await eventService.GetManyAsync(userId);
+
+        return Ok(response);
+    }
 }

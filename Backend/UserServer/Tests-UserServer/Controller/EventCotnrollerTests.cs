@@ -1,4 +1,6 @@
-
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using DTO.Event;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -213,10 +215,222 @@ public class EventsControllerTests
                 eventService.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(
-                        async () => await controller.GetMany());
+                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMany());
 
                 Assert.That(exception, Is.SameAs(failure));
+            }
+        }
+    }
+
+
+    public class GetMyEvents
+    {
+        public abstract class TestContext
+        {
+            protected FakeEventService eventService = null!;
+            protected EventsController controller = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                eventService = new FakeEventService();
+                controller = new EventsController(eventService);
+            }
+
+            protected void AuthenticateUser(long userId)
+            {
+                var claims = new[]
+                {
+                    new Claim(
+                        JwtRegisteredClaimNames.Sub,
+                        userId.ToString(CultureInfo.InvariantCulture))
+                };
+
+                var identity = new ClaimsIdentity(claims, "Test");
+
+                controller.ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext
+                    {
+                        User = new ClaimsPrincipal(identity)
+                    }
+                };
+            }
+
+            protected static EventOverviewResponse CreateEvent(long id)
+            {
+                return new EventOverviewResponse(
+                    id,
+                    $"Event {id}",
+                    "Short description",
+                    "Aarhus",
+                    new DateTime(2030, 1, 1, 12, 0, 0)
+                );
+            }
+        }
+
+        [TestFixture]
+        public class GivenAuthenticatedUser : TestContext
+        {
+            [TestCase(1L)]
+            [TestCase(42L)]
+            [TestCase(long.MaxValue)]
+            public async Task PassesAuthenticatedUserIdToService(
+                long userId)
+            {
+                AuthenticateUser(userId);
+
+                await controller.GetMyEvents();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        eventService.LastRequestedHostId,
+                        Is.EqualTo(userId));
+
+                    Assert.That(
+                        eventService.GetManyCalls,
+                        Is.EqualTo(1));
+                });
+            }
+        }
+
+        [TestFixture]
+        public class GivenNoEvents : TestContext
+        {
+            [SetUp]
+            public void SetUpUser()
+            {
+                AuthenticateUser(42L);
+            }
+
+            [Test]
+            public async Task ReturnsOkWithEmptyList()
+            {
+                var result = await controller.GetMyEvents();
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(response.Value, Is.Empty);
+                });
+            }
+        }
+
+        [TestFixture]
+        public class GivenOneEvent : TestContext
+        {
+            [SetUp]
+            public void SetUpEvents()
+            {
+                AuthenticateUser(42L);
+
+                eventService.Events = [CreateEvent(1L)];
+            }
+
+            [Test]
+            public async Task ReturnsOkWithEvent()
+            {
+                var result = await controller.GetMyEvents();
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(
+                        response.Value,
+                        Is.EqualTo(eventService.Events));
+                });
+            }
+        }
+
+        [TestFixture]
+        public class GivenMultipleEvents : TestContext
+        {
+            [SetUp]
+            public void SetUpEvents()
+            {
+                AuthenticateUser(42L);
+
+                eventService.Events =
+                [
+                    CreateEvent(1L),
+                    CreateEvent(2L),
+                    CreateEvent(3L)
+                ];
+            }
+
+            [Test]
+            public async Task ReturnsOkWithAllUserEvents()
+            {
+                var result = await controller.GetMyEvents();
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(
+                        response.Value,
+                        Is.EqualTo(eventService.Events));
+                });
+            }
+        }
+
+        [TestFixture]
+        public class GivenServiceFailure : TestContext
+        {
+            [SetUp]
+            public void SetUpUser()
+            {
+                AuthenticateUser(42L);
+            }
+
+            [Test]
+            public void PropagatesException()
+            {
+                var failure = new InvalidOperationException(
+                    "Event service unavailable");
+
+                eventService.Failure = failure;
+
+                var exception =
+                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMyEvents());
+
+                Assert.That(exception, Is.SameAs(failure));
+            }
+        }
+
+        [TestFixture]
+        public class GivenInvalidUserIdentity : TestContext
+        {
+            [TestCase(0L)]
+            [TestCase(-1L)]
+            public void RejectsInvalidUserId(long userId)
+            {
+                AuthenticateUser(userId);
+
+                Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await controller.GetMyEvents());
+
+                Assert.That(eventService.GetManyCalls, Is.Zero);
             }
         }
     }

@@ -27,9 +27,14 @@ public class EventsController(IEventService eventService) : ApiControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetMany()
+    public async Task<IActionResult> GetMany([FromQuery] long? hostId = null)
     {
-        var response = await eventService.GetManyAsync();
+        if (hostId is <= 0)
+        {
+            return BadRequest("Host ID must be positive.");
+        }
+        
+        var response = await eventService.GetManyAsync(hostId);
 
         return Ok(response);
     }

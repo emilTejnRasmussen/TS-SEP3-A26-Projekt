@@ -28,8 +28,8 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
         return response with { Hosts = hosts };
     }
 
-    public Task<List<EventOverviewResponse>> GetManyAsync()
+    public Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)
     {
-        return eventClient.GetManyAsync();
+        return eventClient.GetManyAsync(hostId);
     }
 }

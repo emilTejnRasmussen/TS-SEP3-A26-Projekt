@@ -1,6 +1,5 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
-@using WebApp.Components.Components
 
 <nav class="sticky" aria-label="Hovednavigation">
     <div class="page-container flex-between gap-lg">
@@ -20,142 +19,62 @@
                     Udforsk
                 </NavLink>
 
-                <span class="link disabled" aria-disabled="true">
-                    Aktiviteter
-                </span>
+                <AuthorizeView>
+                    <Authorized>
+                        <NavLink href="/events/joined"
+                                 Match="NavLinkMatch.All"
+                                 class="link"
+                                 @onclick="CloseMenu">
+                            Tilmeldte events
+                        </NavLink>
 
-                <span class="link disabled" aria-disabled="true">
-                    Fællesskaber
-                </span>
+                        <NavLink href="/events/created"
+                                 Match="NavLinkMatch.All"
+                                 class="link"
+                                 @onclick="CloseMenu">
+                            Oprettede events
+                        </NavLink>
+                    </Authorized>
+                </AuthorizeView>
 
-                <span class="link disabled" aria-disabled="true">
+                <NavLink href="/about"
+                         Match="NavLinkMatch.All"
+                         class="link"
+                         @onclick="CloseMenu">
                     Om KIN
-                </span>
+                </NavLink>
 
             </div>
         </div>
 
-        <!-- Search options and profile -->
-        <div class="flex align-center gap-md hide-mobile">
+        <!-- right side/avatar -->
+        <div class="flex align-center gap-lg hide-mobile">
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink href="/events/create" class="btn btn-primary">Opret event</NavLink>
 
-            <!-- Location dropdown -->
-            <div class="relative">
-                <button class="btn btn-secondary"
-                        aria-expanded="@(activeDropdown == "location")"
-                        @onclick='() => ToggleDropdown("location")'>
-                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                    Lokation
-                </button>
-
-                @if (activeDropdown == "location")
-                {
-                    <div class="dropdown-panel surface shadow">
-                        <div class="form-group">
-                            <label class="form-label" for="location">
-                                By eller postnummer
-                            </label>
-
-                            <input id="location"
-                                   class="form-control"
-                                   type="text"
-                                   placeholder="F.eks. Aarhus eller 8000" />
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label" for="radius">
-                                Søgeradius
-                            </label>
-
-                            <select id="radius" class="form-control">
-                                <option>5 km</option>
-                                <option selected>10 km</option>
-                                <option>25 km</option>
-                                <option>50 km</option>
-                                <option>100 km</option>
-                            </select>
-                        </div>
-
-                        <button class="btn btn-primary w-full" disabled>
-                            Anvend
+                    <div class="relative">
+                        <button class="avatar rounded-full"
+                                aria-label="Brugermenu"
+                                aria-expanded="@_profileOpen"
+                                @onclick="ToggleProfile">
                         </button>
+
+                        @if (_profileOpen)
+                        {
+                            <div class="dropdown-panel surface shadow">
+                                @* Placeholder: erstattes af logout-button-issuet *@
+                                <button class="btn btn-secondary w-full" disabled>Log ud</button>
+                            </div>
+                        }
                     </div>
-                }
-            </div>
+                </Authorized>
 
-            <!-- Date dropdown -->
-            <div class="relative">
-                <button class="btn btn-secondary"
-                        aria-expanded="@(activeDropdown == "date")"
-                        @onclick='() => ToggleDropdown("date")'>
-                    <i class="bi bi-calendar3" aria-hidden="true"></i>
-                    Hvornår?
-                </button>
-
-                @if (activeDropdown == "date")
-                {
-                    <div class="dropdown-panel surface shadow">
-                        <div class="form-group">
-                            <label class="form-label" for="event-date">
-                                Vælg dato
-                            </label>
-
-                            <input id="event-date"
-                                   class="form-control"
-                                   type="date" />
-                        </div>
-
-                        <button class="btn btn-primary w-full" disabled>
-                            Anvend
-                        </button>
-                    </div>
-                }
-            </div>
-
-            <!-- Main action -->
-            <button class="btn btn-primary" disabled>
-                Find dit spot
-            </button>
-
-            <!-- Profile menu -->
-            <div class="relative">
-                <button class="profile-menu-trigger"
-                        aria-label="Brugermenu"
-                        aria-expanded="@(activeDropdown == "profile")"
-                        @onclick='() => ToggleDropdown("profile")'>
-                    <i class="bi bi-person-circle" aria-hidden="true"></i>
-                </button>
-
-                @if (activeDropdown == "profile")
-                {
-                    <div class="dropdown-panel surface shadow">
-                        <AuthorizeView>
-                            <Authorized>
-                                <NavLink href="/events/joined" class="link"
-                                         @onclick="CloseDropdown">
-                                    Tilmeldte events
-                                </NavLink>
-
-                                <NavLink href="/events/created" class="link"
-                                         @onclick="CloseDropdown">
-                                    Oprettede events
-                                </NavLink>
-                            </Authorized>
-
-                            <NotAuthorized>
-                                <div class="flex flex-column gap-md">
-                                    <LoginForm OnLoginSucceeded="CloseDropdown" />
-
-                                    <NavLink href="/register"
-                                             class="link"
-                                             @onclick="CloseDropdown">
-                                        Opret bruger
-                                    </NavLink>
-                                </div>
-                            </NotAuthorized>
-                        </AuthorizeView>
-                    </div>
-                }
-            </div>
+                <NotAuthorized>
+                    <NavLink href="/register" class="link">Opret konto</NavLink>
+                    <NavLink href="/login" class="btn btn-primary">Login</NavLink>
+                </NotAuthorized>
+            </AuthorizeView>
         </div>
 
         <!-- Mobile menu -->
@@ -180,17 +99,12 @@
                 Udforsk
             </NavLink>
 
-            <span class="link disabled" aria-disabled="true">
-                Aktiviteter
-            </span>
-
-            <span class="link disabled" aria-disabled="true">
-                Fællesskaber
-            </span>
-
-            <span class="link disabled" aria-disabled="true">
+            <NavLink href="/about"
+                     Match="NavLinkMatch.All"
+                     class="link"
+                     @onclick="CloseMenu">
                 Om KIN
-            </span>
+            </NavLink>
 
             <div class="divider"></div>
 
@@ -207,16 +121,29 @@
                              @onclick="CloseMenu">
                         Oprettede events
                     </NavLink>
+
+                    <NavLink href="/events/create"
+                             class="btn btn-primary"
+                             @onclick="CloseMenu">
+                        Opret event
+                    </NavLink>
+
+                    <button class="btn btn-secondary" disabled>Log ud</button>
                 </Authorized>
 
                 <NotAuthorized>
                     <div class="flex flex-column gap-md">
-                        <LoginForm OnLoginSucceeded="CloseMenu" />
 
                         <NavLink href="/register"
                                  class="link"
                                  @onclick="CloseMenu">
-                            Opret bruger
+                            Opret konto
+                        </NavLink>
+
+                        <NavLink href="/login"
+                                 class="btn btn-primary"
+                                 @onclick="CloseMenu">
+                            Login
                         </NavLink>
                     </div>
                 </NotAuthorized>
@@ -240,16 +167,11 @@
         _menuOpen = false;
     }
 
-    /* Drop downs */
-    private string? activeDropdown;
+    /* Profilmenu */
+    private bool _profileOpen;
 
-    private void ToggleDropdown(string dropdown)
+    private void ToggleProfile()
     {
-        activeDropdown = activeDropdown == dropdown ? null : dropdown;
-    }
-
-    private void CloseDropdown()
-    {
-        activeDropdown = null;
+        _profileOpen = !_profileOpen;
     }
 }

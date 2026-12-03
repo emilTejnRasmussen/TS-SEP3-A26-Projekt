@@ -1,4 +1,6 @@
-﻿using Exceptions;
+﻿using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Exceptions;
 using Grpc.Core;
 using Microsoft.AspNetCore.Diagnostics;
 using Repository.Exceptions;
@@ -38,12 +40,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
 
             _ => StatusCodes.Status500InternalServerError
         };
-
-        if (statusCode >= StatusCodes.Status500InternalServerError)
-        {
-            logger.LogError(exception, "Request {Method} {Path} failed with HTTP {StatusCode}",
-                httpContext.Request.Method, httpContext.Request.Path, statusCode);
-        }
+        LogException(httpContext, exception, statusCode);
 
         httpContext.Response.StatusCode = statusCode;
 
@@ -81,5 +78,53 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         );
 
         return true;
+    }
+
+    // 4xx are expected client errors -> Debug (the request log line already shows the status at Information).
+    // 5xx are server failures -> Error with the exception.
+    // Never log exception.Message for 4xx: some messages contain the user's email.
+    private void LogException(HttpContext httpContext, Exception exception, int statusCode)
+    {
+        var method = httpContext.Request.Method;
+        var path = httpContext.Request.Path;
+        var callerId = httpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+
+        switch (exception)
+        {
+            case InvalidCredentialsException:
+                logger.LogDebug("Login rejected: invalid credentials");
+                break;
+
+            case EmailAlreadyExistsException:
+                logger.LogDebug("Registration rejected: email already in use");
+                break;
+
+            case UserNotFoundException:
+                logger.LogDebug("{Method} {Path} returned 404: user not found", method, path);
+                break;
+
+            case UnauthorizedAccessException:
+                logger.LogWarning("Authenticated request {Method} {Path} had no valid sub claim", method, path);
+                break;
+
+            case InvalidCurrentPasswordException:
+                logger.LogDebug("Password change rejected for user {UserId}: current password incorrect",
+                    callerId);
+                break;
+
+            case ForbiddenOperationException:
+                logger.LogDebug("User {UserId} forbidden from {Method} {Path}", callerId, method, path);
+                break;
+
+            case RpcException rpc when statusCode < StatusCodes.Status500InternalServerError:
+                logger.LogDebug("EventServer rejected {Method} {Path} for user {UserId}: {GrpcStatus} - {Detail}",
+                    method, path, callerId, rpc.StatusCode, rpc.Status.Detail);
+                break;
+
+            default:
+                logger.LogError(exception, "Request {Method} {Path} failed with HTTP {StatusCode}",
+                    method, path, statusCode);
+                break;
+        }
     }
 }

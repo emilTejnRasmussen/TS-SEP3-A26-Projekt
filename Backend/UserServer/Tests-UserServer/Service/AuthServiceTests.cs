@@ -2,10 +2,11 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
-using Repository.Exceptions;
+using Microsoft.Extensions.Logging;
 using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests_UserServer.Service;
 
@@ -23,6 +24,7 @@ public class AuthServiceTests
     private FakeTokenService tokens = null!;
     private PasswordHasher<User> hasher = null!;
     private AuthService authService = null!;
+    private ILogger<AuthService> logger = null!;
 
     [SetUp]
     public void SetUp()
@@ -30,7 +32,8 @@ public class AuthServiceTests
         repo = new FakeUserRepository();
         tokens = new FakeTokenService();
         hasher = new PasswordHasher<User>();
-        authService = new AuthService(repo, hasher, tokens);
+        logger = NullLogger<AuthService>.Instance;
+        authService = new AuthService(repo, hasher, tokens, logger);
     }
 
     private static RegisterRequest RegisterRequestFor(
@@ -222,20 +225,19 @@ public class AuthServiceTests
     }
 
     [Test]
-    public void Login_UnknownEmail_ThrowsUserNotFoundException()
+    public void Login_UnknownEmail_ThrowsInvalidCredentialsException()
     {
-        // Documents how the code behaves today: the repository throws UserNotFoundException for an unknown email,
-        // so the "?? throw new InvalidCredentialsException()" in AuthService.LoginAsync is never reached.
-        // The API therefore answers 404 here and not 401 (which also says that the email does not exist).
-        var ex = Assert.ThrowsAsync<UserNotFoundException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
+        // An unknown email gives the same error as a wrong password (401),
+        // so the API does not reveal whether an email is registered.
+        var ex = Assert.ThrowsAsync<InvalidCredentialsException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
 
-        Assert.That(ex!.Message, Does.Contain("findes-ikke@example.com"));
+        Assert.That(ex!.Message, Does.Not.Contain("findes-ikke@example.com"));
     }
 
     [Test]
     public void Login_UnknownEmail_GeneratesNoToken()
     {
-        Assert.ThrowsAsync<UserNotFoundException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
+        Assert.ThrowsAsync<InvalidCredentialsException>(() => authService.LoginAsync(LoginRequestFor(email: "findes-ikke@example.com")));
 
         Assert.That(tokens.GenerateCalls, Is.Zero);
     }

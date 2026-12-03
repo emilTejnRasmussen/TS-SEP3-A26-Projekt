@@ -2,6 +2,7 @@
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Repository;
 using Repository.Exceptions;
 using Service.Interface;
@@ -12,7 +13,8 @@ namespace Service;
 public class AuthService(
     IUserRepository userRepo,
     IPasswordHasher<User> passwordHasher,
-    ITokenService tokenService) : IAuthService
+    ITokenService tokenService,
+    ILogger<AuthService> logger) : IAuthService
 { 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
@@ -24,6 +26,7 @@ public class AuthService(
         user.Location = request.Location;
 
         var createdUser = await userRepo.AddAsync(user);
+        logger.LogInformation("User {UserId} registered", createdUser.Id);
 
         var token = tokenService.GenerateToken(createdUser);
 
@@ -45,6 +48,7 @@ public class AuthService(
         EnsureValidPassword(user, request.Password);
 
         var token = tokenService.GenerateToken(user);
+        logger.LogInformation("User {UserId} logged in", user.Id);
 
         return new AuthResponse(token);
     }

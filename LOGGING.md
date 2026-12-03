@@ -107,6 +107,7 @@ Never log:
 - Complete connection strings.
 - Complete request or response bodies by default.
 - Unnecessary personal information.
+- Email 
 
 Use entity identifiers when necessary and appropriate.
 

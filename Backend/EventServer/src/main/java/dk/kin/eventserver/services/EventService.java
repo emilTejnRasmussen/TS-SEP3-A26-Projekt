@@ -42,8 +42,11 @@ public class EventService {
         return savedEvent;
     }
 
-    public List<Event> getAllEvents()
-    {
-        return eventRepository.findAll();
+    public List<Event> getManyEvents(Long hostId) {
+        if (hostId == null) {
+            return eventRepository.findAll();
+        }
+
+        return eventRepository.findByHostIdsContaining(hostId);
     }
 }

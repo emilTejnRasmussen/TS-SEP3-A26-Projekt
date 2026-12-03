@@ -1,0 +1,123 @@
+@page "/events/created"
+@using System.Net
+@using WebApp.Components.Components
+@inject IEventService EventService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+@inject ILogger<CreatedEvents> Logger
+
+<PageTitle>Oprettede events</PageTitle>
+
+<div class="page-container" lang="da">
+    <header class="section-header flex-between flex-wrap gap-md">
+        <div>
+            <h1>Oprettede events</h1>
+            <p class="text-muted">Se dine kommende og tidligere events.</p>
+        </div>
+        <a class="btn btn-primary" href="/events/create">Opret event</a>
+    </header>
+
+    @if (isLoading)
+    {
+        <p class="text-muted" role="status">Henter dine events...</p>
+    }
+    else if (error is not null)
+    {
+        <div class="surface card-body flex-column align-start gap-md">
+            <p class="validation-message" role="alert">@error</p>
+            <button type="button" class="btn btn-secondary" @onclick="LoadEventsAsync">Prøv igen</button>
+        </div>
+    }
+    else if (events is not null)
+    {
+        <section class="section" aria-labelledby="upcoming-events-heading">
+            <h2 id="upcoming-events-heading" class="section-header">Kommende events</h2>
+            @if (events.UpcomingEvents.Count == 0)
+            {
+                <p class="text-muted">Du har ingen kommende events.</p>
+            }
+            else
+            {
+                <div class="grid grid-4">
+                    @foreach (var ev in events.UpcomingEvents)
+                    {
+                        <EventCard @key="ev.Id" Event="ev" />
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="section" aria-labelledby="past-events-heading">
+            <h2 id="past-events-heading" class="section-header">Tidligere events</h2>
+            @if (events.PastEvents.Count == 0)
+            {
+                <p class="text-muted">Du har ingen tidligere events.</p>
+            }
+            else
+            {
+                <div class="grid grid-4">
+                    @foreach (var ev in events.PastEvents)
+                    {
+                        <EventCard @key="ev.Id" Event="ev" IsPast="true" />
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private MyEventsResponse? events;
+    private string? error;
+    private bool isLoading;
+
+    protected override Task OnInitializedAsync() => LoadEventsAsync();
+
+    private async Task LoadEventsAsync()
+    {
+        if (isLoading) return;
+
+        isLoading = true;
+        error = null;
+        events = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            // Backend bestemmer vært, opdeling og rækkefølge for begge samlinger.
+            events = await EventService.GetMyEventsAsync();
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Navigation.NavigateTo("/login");
+        }
+        catch (ApiException e)
+        {
+            error = e.StatusCode == HttpStatusCode.Forbidden
+                ? "Du har ikke tilladelse til at se denne eventoversigt."
+                : "Dine events kunne ikke hentes lige nu. Prøv igen om lidt.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Serveren svarede ikke i tide. Prøv igen om lidt.";
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Loading created events failed");
+            error = "Der opstod en uventet fejl. Prøv igen om lidt.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

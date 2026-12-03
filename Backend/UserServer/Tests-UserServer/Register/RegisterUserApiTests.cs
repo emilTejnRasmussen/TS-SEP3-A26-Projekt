@@ -87,17 +87,47 @@ public class RegisterUserApiTests
     }
 
     // REG-02 boundary: samme e-mail med andre store/små bogstaver
+    [TestCase("anna@example.com", "Anna@Example.com")]
+    [TestCase("Anna@Example.com", "anna@example.com")]
+    public async Task Register_SameEmailDifferentCase_Returns409(string first, string second)
+    {
+        // Arrange
+        await Register(Body(email: first));
+
+        // Act
+        var response = await Register(Body(email: second));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(UserCount(), Is.EqualTo(1));
+    }
+
+    // REG-02: fejlsvaret sendes til klienten og må ikke indeholde e-mailen
     [Test]
-    public async Task Register_SameEmailDifferentCase_Returns409()
+    public async Task Register_DuplicateEmail_ResponseDoesNotExposeEmail()
     {
         // Arrange
         await Register(Body(email: "anna@example.com"));
 
         // Act
-        var response = await Register(Body(email: "Anna@Example.com"));
+        var body = await (await Register(Body(email: "anna@example.com"))).Content.ReadAsStringAsync();
 
         // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(body, Does.Not.Contain("anna@example.com"));
+    }
+
+    // REG-14: login virker uanset store/små bogstaver ved registrering
+    [Test]
+    public async Task Login_MixedCaseAtRegistration_Returns200()
+    {
+        // Arrange
+        await Register(Body(email: "Anna@Example.com"));
+
+        // Act
+        var response = await client.PostAsJsonAsync(LoginUrl, new { email = "anna@example.com", password = "Test1234" });
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     // REG-03 til REG-07 (EP): ugyldigt input afvises før databasen

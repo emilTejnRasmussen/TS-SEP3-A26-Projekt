@@ -17,6 +17,9 @@ public class FakeUserRepository : IUserRepository
     public IReadOnlyList<User> Users => _users;
     public int AddCalls { get; private set; }
 
+    // Set by a test to make AddAsync fail like the database would (e.g. unique index violation).
+    public Exception? AddAsyncThrows { get; set; }
+
     // Puts a user into the "database" without counting it as an AddAsync call.
     public User Seed(User user)
     {
@@ -28,6 +31,7 @@ public class FakeUserRepository : IUserRepository
     public Task<User> AddAsync(User entity)
     {
         AddCalls++;
+        if (AddAsyncThrows is not null) return Task.FromException<User>(AddAsyncThrows);
         AssignId(entity);
         _users.Add(entity);
         return Task.FromResult(entity);

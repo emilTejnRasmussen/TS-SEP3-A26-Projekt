@@ -2,6 +2,7 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
+using Repository.Exceptions;
 using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
@@ -142,7 +143,46 @@ public class AuthServiceTests
 
         var ex = Assert.ThrowsAsync<EmailAlreadyExistsException>(() => authService.RegisterAsync(RegisterRequestFor(email: Email)));
 
-        Assert.That(ex!.Message, Does.Contain(Email));
+        Assert.That(ex!.Message, Does.Not.Contain(Email));
+    }
+
+    [Test]
+    public async Task Register_MixedCaseEmailWithSpaces_StoresNormalisedEmail()
+    {
+        await authService.RegisterAsync(RegisterRequestFor(email: "  Anna@Example.COM "));
+
+        Assert.That(repo.Users.Single().Email, Is.EqualTo("anna@example.com"));
+    }
+
+    [Test]
+    public async Task Register_SameEmailMixedCaseFirst_SecondIsRejected()
+    {
+        await authService.RegisterAsync(RegisterRequestFor(email: "Anna@Example.com"));
+
+        Assert.ThrowsAsync<EmailAlreadyExistsException>(() => authService.RegisterAsync(RegisterRequestFor(email: "anna@example.com")));
+        Assert.That(repo.Users, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Register_DuplicateCaughtByDatabase_ThrowsEmailAlreadyExistsException()
+    {
+        // Two requests passed the existence check at the same time; the unique index rejects the second.
+        repo.AddAsyncThrows = new DuplicateEmailException("anna@example.com", new Exception("unique violation"));
+
+        var ex = Assert.ThrowsAsync<EmailAlreadyExistsException>(() => authService.RegisterAsync(RegisterRequestFor()));
+
+        Assert.That(ex!.InnerException, Is.SameAs(repo.AddAsyncThrows));
+        Assert.That(ex.Message, Does.Not.Contain(Email));
+    }
+
+    [Test]
+    public async Task Login_EmailWithOtherCasingThanAtRegistration_Succeeds()
+    {
+        await authService.RegisterAsync(RegisterRequestFor(email: "Anna@Example.com"));
+
+        var response = await authService.LoginAsync(LoginRequestFor(email: " ANNA@example.com"));
+
+        Assert.That(response.Token, Is.Not.Empty);
     }
 
     [Test]

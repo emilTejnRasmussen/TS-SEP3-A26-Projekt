@@ -45,7 +45,7 @@ public class EventsController(IEventService eventService) : ApiControllerBase
     {
         var userId = User.GetUserId();
 
-        var response = await eventService.GetManyAsync(userId);
+        var response = await eventService.GetMyEventsAsync(userId);
 
         return Ok(response);
     }

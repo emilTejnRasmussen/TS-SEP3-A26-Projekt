@@ -1,3 +1,4 @@
+
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -25,8 +26,7 @@ public class EventsControllerTests
                 controller = new EventsController(eventService);
             }
 
-            protected static EventOverviewResponse CreateEvent(
-                long id)
+            protected static EventOverviewResponse CreateEvent(long id)
             {
                 return new EventOverviewResponse(
                     id,
@@ -215,13 +215,13 @@ public class EventsControllerTests
                 eventService.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMany());
+                    Assert.ThrowsAsync<InvalidOperationException>(
+                        async () => await controller.GetMany());
 
                 Assert.That(exception, Is.SameAs(failure));
             }
         }
     }
-
 
     public class GetMyEvents
     {
@@ -257,14 +257,16 @@ public class EventsControllerTests
                 };
             }
 
-            protected static EventOverviewResponse CreateEvent(long id)
+            protected static EventOverviewResponse CreateEvent(
+                long id,
+                DateTime dateTime)
             {
                 return new EventOverviewResponse(
                     id,
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    new DateTime(2030, 1, 1, 12, 0, 0)
+                    dateTime
                 );
             }
         }
@@ -285,12 +287,16 @@ public class EventsControllerTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(
-                        eventService.LastRequestedHostId,
+                        eventService.LastRequestedUserId,
                         Is.EqualTo(userId));
 
                     Assert.That(
-                        eventService.GetManyCalls,
+                        eventService.GetMyEventsCalls,
                         Is.EqualTo(1));
+
+                    Assert.That(
+                        eventService.GetManyCalls,
+                        Is.Zero);
                 });
             }
         }
@@ -305,7 +311,7 @@ public class EventsControllerTests
             }
 
             [Test]
-            public async Task ReturnsOkWithEmptyList()
+            public async Task ReturnsOkWithTwoEmptyLists()
             {
                 var result = await controller.GetMyEvents();
 
@@ -313,13 +319,25 @@ public class EventsControllerTests
 
                 var response = (OkObjectResult)result;
 
+                Assert.That(
+                    response.Value,
+                    Is.TypeOf<MyEventsResponse>());
+
+                var body = (MyEventsResponse)response.Value!;
+
                 Assert.Multiple(() =>
                 {
                     Assert.That(
                         response.StatusCode,
                         Is.EqualTo(StatusCodes.Status200OK));
 
-                    Assert.That(response.Value, Is.Empty);
+                    Assert.That(
+                        body.UpcomingEvents,
+                        Is.Empty);
+
+                    Assert.That(
+                        body.PastEvents,
+                        Is.Empty);
                 });
             }
         }
@@ -332,7 +350,14 @@ public class EventsControllerTests
             {
                 AuthenticateUser(42L);
 
-                eventService.Events = [CreateEvent(1L)];
+                eventService.MyEvents = new MyEventsResponse(
+                    [
+                        CreateEvent(
+                            1L,
+                            new DateTime(2030, 1, 2, 12, 0, 0))
+                    ],
+                    []
+                );
             }
 
             [Test]
@@ -352,7 +377,7 @@ public class EventsControllerTests
 
                     Assert.That(
                         response.Value,
-                        Is.EqualTo(eventService.Events));
+                        Is.SameAs(eventService.MyEvents));
                 });
             }
         }
@@ -365,16 +390,28 @@ public class EventsControllerTests
             {
                 AuthenticateUser(42L);
 
-                eventService.Events =
-                [
-                    CreateEvent(1L),
-                    CreateEvent(2L),
-                    CreateEvent(3L)
-                ];
+                eventService.MyEvents = new MyEventsResponse(
+                    [
+                        CreateEvent(
+                            1L,
+                            new DateTime(2030, 1, 2, 12, 0, 0)),
+                        CreateEvent(
+                            2L,
+                            new DateTime(2030, 1, 3, 12, 0, 0))
+                    ],
+                    [
+                        CreateEvent(
+                            3L,
+                            new DateTime(2029, 12, 31, 12, 0, 0)),
+                        CreateEvent(
+                            4L,
+                            new DateTime(2029, 12, 30, 12, 0, 0))
+                    ]
+                );
             }
 
             [Test]
-            public async Task ReturnsOkWithAllUserEvents()
+            public async Task ReturnsOkWithBothCollections()
             {
                 var result = await controller.GetMyEvents();
 
@@ -390,7 +427,7 @@ public class EventsControllerTests
 
                     Assert.That(
                         response.Value,
-                        Is.EqualTo(eventService.Events));
+                        Is.SameAs(eventService.MyEvents));
                 });
             }
         }
@@ -413,7 +450,8 @@ public class EventsControllerTests
                 eventService.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMyEvents());
+                    Assert.ThrowsAsync<InvalidOperationException>(
+                        async () => await controller.GetMyEvents());
 
                 Assert.That(exception, Is.SameAs(failure));
             }
@@ -428,9 +466,19 @@ public class EventsControllerTests
             {
                 AuthenticateUser(userId);
 
-                Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await controller.GetMyEvents());
+                Assert.ThrowsAsync<UnauthorizedAccessException>(
+                    async () => await controller.GetMyEvents());
 
-                Assert.That(eventService.GetManyCalls, Is.Zero);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        eventService.GetMyEventsCalls,
+                        Is.Zero);
+
+                    Assert.That(
+                        eventService.GetManyCalls,
+                        Is.Zero);
+                });
             }
         }
     }

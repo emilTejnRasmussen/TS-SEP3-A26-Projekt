@@ -32,4 +32,22 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
     {
         return eventClient.GetManyAsync(hostId);
     }
+    
+    public async Task<MyEventsResponse> GetMyEventsAsync(long userId)
+    {
+        var events = await GetManyAsync(userId);
+        var now = DateTime.Now;
+
+        var upcomingEvents = events
+            .Where(e => e.DateTime >= now)
+            .OrderBy(e => e.DateTime)
+            .ToList();
+
+        var pastEvents = events
+            .Where(e => e.DateTime < now)
+            .OrderByDescending(e => e.DateTime)
+            .ToList();
+
+        return new MyEventsResponse(upcomingEvents, pastEvents);
+    }
 }

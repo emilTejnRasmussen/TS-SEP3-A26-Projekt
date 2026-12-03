@@ -32,23 +32,6 @@ When determining the appropriate log level, consider:
 
 Expected user errors should generally not be logged as warnings or errors.
 
-## Status Codes and Log Levels
-
-The status a request ends with gives the default level. The request summary and the reason for the outcome are logged at different levels:
-
-| Outcome | Request summary | Reason | Stack trace |
-|---|---|---|---|
-| Success (HTTP 2xx, gRPC `OK`) | INFO | - | No |
-| Rejected by the client's input or state (HTTP 4xx, gRPC `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `FAILED_PRECONDITION`, `PERMISSION_DENIED`) | INFO | DEBUG | No |
-| Failed due to the system (HTTP 5xx, gRPC `INTERNAL`, `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `UNKNOWN`) | ERROR | ERROR | Yes |
-
-Exceptions to the default:
-
-- A rejection that should not be possible when the system works correctly is logged as WARN, for example an authenticated request whose token has no valid user ID.
-- Diagnostic endpoints such as OpenAPI or Swagger are logged at DEBUG.
-
-The reason for a rejection is logged once, where it is handled (for example a global exception handler or a gRPC error handler). Exception messages are not logged for rejected requests if they may contain personal information, such as an email address.
-
 ## Request Logging
 
 Each incoming request should produce a single request summary containing relevant information, such as:

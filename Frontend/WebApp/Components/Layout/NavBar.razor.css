@@ -1,6 +1,16 @@
+/* Fixed and fully transparent: the page (and any background image) continues underneath. */
 nav {
-    background-color: var(--color-background);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
     z-index: 100;
+    background-color: transparent;
+}
+
+/* The open mobile menu lies over the content, so it needs a solid background. */
+nav.menu-open {
+    background-color: var(--color-background);
 }
 
 nav > .page-container.flex-between {

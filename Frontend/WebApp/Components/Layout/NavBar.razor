@@ -3,7 +3,7 @@
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 
-<nav class="sticky" aria-label="Hovednavigation">
+<nav class="@(_menuOpen ? "menu-open" : null)" aria-label="Hovednavigation">
     <div class="page-container flex-between gap-lg">
 
         <!-- Logo and primary navigation -->

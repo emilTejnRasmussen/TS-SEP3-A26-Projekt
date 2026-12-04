@@ -36,7 +36,7 @@
 @code {
     
     [SupplyParameterFromQuery(Name = "returnUrl")]
-    public string ReturnUrl { get; set; }
+    public string? ReturnUrl { get; set; }
     
     private LoginRequest request = new();
     private string? error;

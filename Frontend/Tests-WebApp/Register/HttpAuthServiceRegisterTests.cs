@@ -75,6 +75,20 @@ public class HttpAuthServiceRegisterTests
         Assert.That(authenticationChanged, Is.False);
     }
 
+    // Integration: backendens 409 når frontend med statuskoden, så siden kan oversætte den
+    [Test]
+    public void RegisterAsync_Conflict_ThrowsApiExceptionWithConflictStatus()
+    {
+        using var client = new HttpClient(new StubHandler(HttpStatusCode.Conflict,
+            """{"error":"Email is already registered"}""")) { BaseAddress = new Uri("http://localhost") };
+        var failedService = new HttpAuthService(client, tokens, authState);
+
+        var ex = Assert.ThrowsAsync<ApiException>(() => failedService.RegisterAsync(new RegisterRequest
+            { Name = "Anna", Email = "anna@example.com", Password = "Test1234" }));
+
+        Assert.That(ex!.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
     [Test]
     public async Task RegisterAsync_Success_PersistedTokenCanBeLoadedByNewTokenStore()
     {

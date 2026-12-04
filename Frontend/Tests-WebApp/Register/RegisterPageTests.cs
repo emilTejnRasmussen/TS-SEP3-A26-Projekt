@@ -1,3 +1,4 @@
+using System.Net;
 using AngleSharp.Dom;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,7 +82,7 @@ public class RegisterPageTests
     public void Submit_EmailAlreadyInUse_StaysAndShowsError()
     {
         // Arrange
-        auth.Responses.Enqueue(() => throw new ApiException("E-mailen er allerede i brug"));
+        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict));
         Fill();
 
         // Act
@@ -90,6 +91,23 @@ public class RegisterPageTests
         // Assert
         Assert.That(CurrentPath, Is.EqualTo("/register"));
         Assert.That(cut.Find("[role=alert]").TextContent, Does.Contain("allerede i brug"));
+    }
+
+    // Integration: andre backend-fejl vises som dansk tekst, ikke backendens rå besked
+    [Test]
+    public void Submit_OtherApiError_ShowsDanishMessageNotBackendText()
+    {
+        // Arrange
+        auth.Responses.Enqueue(() => throw new ApiException("Some technical error", HttpStatusCode.BadRequest));
+        Fill();
+
+        // Act
+        Submit();
+
+        // Assert
+        var alert = cut.Find("[role=alert]").TextContent;
+        Assert.That(alert, Does.Contain("Kunne ikke oprette konto"));
+        Assert.That(alert, Does.Not.Contain("Some technical error"));
     }
 
     // ZOMBIES Zero: tom formular
@@ -175,7 +193,7 @@ public class RegisterPageTests
     {
         // Arrange
         nav.NavigateTo("/register?returnUrl=%2Fevents%2Fcreate");
-        auth.Responses.Enqueue(() => throw new ApiException("E-mailen er allerede i brug"));
+        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict));
         Fill();
         Submit();
 

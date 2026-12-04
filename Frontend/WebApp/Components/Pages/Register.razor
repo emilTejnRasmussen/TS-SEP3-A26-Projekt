@@ -1,15 +1,10 @@
 @page "/register"
+@using System.Net
 @using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 
 <PageTitle>Opret konto</PageTitle>
-
-<HeadContent>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-</HeadContent>
 
 <section class="register-page">
     <div class="register-card surface shadow flex flex-column gap-lg">
@@ -66,7 +61,7 @@
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
-    public string ReturnUrl { get; set; }
+    public string? ReturnUrl { get; set; }
     
     private RegisterRequest request = new();
     private string? error;
@@ -81,10 +76,14 @@
             await AuthService.RegisterAsync(request);
             Navigation.NavigateTo(AuthNavigationHelper.GetSafeReturnUrl(ReturnUrl));
         }
-        catch (ApiException e)
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
         {
-            // Backenden svarer med en fejltekst, fx når emailen allerede er registreret.
-            error = $"Kunne ikke oprette konto: {e.Message}";
+            error = "E-mailen er allerede i brug. Log ind, eller brug en anden e-mail.";
+        }
+        catch (ApiException)
+        {
+            // Backendens tekst er teknisk og på engelsk, så den vises ikke direkte for brugeren.
+            error = "Kunne ikke oprette konto. Tjek dine oplysninger og prøv igen.";
         }
         catch (HttpRequestException)
         {

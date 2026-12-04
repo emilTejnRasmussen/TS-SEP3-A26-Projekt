@@ -1,3 +1,9 @@
+/* The NavBar is fixed, so ordinary pages start below it. Pages with a background image
+   use .hero-page (app.css) to pull themselves up underneath the bar. */
+main {
+    padding-top: var(--navbar-height);
+}
+
 #blazor-error-ui {
     display: none;
     position: fixed;

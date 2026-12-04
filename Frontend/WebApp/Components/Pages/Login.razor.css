@@ -1,6 +1,4 @@
 .login-page {
-    min-height: calc(100svh - var(--navbar-height));
-    padding-block: var(--spacing-2xl);
     background:
         linear-gradient(180deg, transparent, var(--color-background)),
         url("/assets/hero-background.png") center top / cover no-repeat;

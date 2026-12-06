@@ -8,8 +8,10 @@ option java_package = "dk.kin.eventserver.grpc";
 service EventService {
   rpc CreateEvent (CreateEventRequest) returns (EventResponse);
   rpc GetManyEvents (GetManyEventsRequest) returns (EventListResponse);
+  rpc GetEventDetails (GetEventDetailsRequest) returns (EventDetailsResponse);
 }
 
+// Create event
 message CreateEventRequest {
   string title = 1;
   string short_description = 2;
@@ -31,6 +33,7 @@ message EventResponse {
   repeated int64 host_ids = 8;
 }
 
+// GetManyEvents
 message EventOverviewResponse {
   int64 id = 1;
   string title = 2;
@@ -45,4 +48,23 @@ message EventListResponse {
 
 message GetManyEventsRequest {
   optional int64 host_id = 1;
+}
+
+// GetEventDetails
+message GetEventDetailsRequest {
+  int64 event_id = 1;
+}
+
+message EventDetailsResponse {
+  int64 event_id = 1;
+  string title = 2;
+  string short_description = 3;
+  string long_description = 4;
+  string location = 5;
+  int32 max_participants = 6;
+  string date_time = 7;
+  repeated int64 host_ids = 8;
+  int64 participant_count = 9;
+  repeated int64 signed_up_user_ids = 10;
+  repeated int64 waiting_list_user_ids = 11;
 }

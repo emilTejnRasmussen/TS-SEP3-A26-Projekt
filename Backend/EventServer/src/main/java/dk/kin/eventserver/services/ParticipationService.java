@@ -1,4 +1,181 @@
 package dk.kin.eventserver.services;
 
+import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.Participates;
+import dk.kin.eventserver.exceptions.ResourceNotFoundException;
+import dk.kin.eventserver.repositories.EventRepository;
+import dk.kin.eventserver.repositories.ParticipatesRepository;
+import dk.kin.eventserver.entities.ParticipationStatus;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.IntStream;
+
+@Slf4j
+@Service
 public class ParticipationService {
+
+    private final ParticipatesRepository participatesRepository;
+    private final EventRepository eventRepository;
+
+    public ParticipationService(ParticipatesRepository participatesRepository, EventRepository eventRepository) {
+        this.participatesRepository = participatesRepository;
+        this.eventRepository = eventRepository;
+    }
+
+    // PARTICIPATION CRUD
+
+    // Signing up for an event
+    @Transactional
+    public ParticipationStatus joinEvent(Long eventId, Long userId) {
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+
+        validateUserIsNotHost(event, userId);
+        validateEventHasNotStarted(event);
+        validateUserIsNotAlreadyParticipating(eventId, userId);
+
+        ParticipationStatus status;
+        Participates participation = participatesRepository
+                .findByEventIdAndUserId(eventId, userId)
+                .orElseGet(Participates::new);
+
+        if (validateEventHasAvailableSpots(event)) {
+            status = ParticipationStatus.SIGNED_UP;
+        } else {
+            status = ParticipationStatus.WAITING_LIST;
+        }
+
+        participation.setEventId(eventId);
+        participation.setUserId(userId);
+
+        if (participation.getStatus() == ParticipationStatus.CANCELLED) {
+            participation.renewSignup();
+        }
+
+        participation.setStatus(status);
+
+        participatesRepository.save(participation);
+
+        return status;
+    }
+
+    @Transactional
+    public void cancelParticipation(Long eventId, Long userId) {
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+
+        Participates participation = participatesRepository
+                .findByEventIdAndUserId(eventId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Participation not found"));
+
+        validateUserIsParticipating(eventId, userId);
+        validateEventHasNotStarted(event);
+
+        ParticipationStatus previousStatus = participation.getStatus();
+
+        participation.setStatus(ParticipationStatus.CANCELLED);
+
+        if (previousStatus == ParticipationStatus.SIGNED_UP) {
+            List<Participates> waitingList =
+                    participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+                            eventId, ParticipationStatus.WAITING_LIST
+                    );
+
+            if (!waitingList.isEmpty()) {
+                Participates nextParticipant = waitingList.get(0);
+                nextParticipant.setStatus(ParticipationStatus.SIGNED_UP);
+
+                participatesRepository.save(nextParticipant);
+            }
+        }
+
+        participatesRepository.save(participation);
+    }
+
+
+    // VALIDATIONS
+
+    // A user cannot participate in their own event if they are the host
+    public void validateUserIsNotHost(Event event, Long userId) {
+        if (event.getHostIds().contains(userId)) {
+            throw new IllegalArgumentException(
+                    "Hosts cannot participate in their own events"
+            );
+        }
+    }
+
+    // A user can only have one participation in an event
+    public void validateUserIsNotAlreadyParticipating(Long eventId, Long userId) {
+        if (participatesRepository.existsByEventIdAndUserIdAndStatusIn(
+                eventId,
+                userId,
+                List.of(ParticipationStatus.SIGNED_UP, ParticipationStatus.WAITING_LIST, ParticipationStatus.SHOWED_UP, ParticipationStatus.NO_SHOW)
+        )) {
+            throw new IllegalArgumentException(
+                    "User is already participating in this event."
+            );
+        }
+    }
+
+    public void validateUserIsParticipating(Long eventId, Long userId) {
+        if (!participatesRepository.existsByEventIdAndUserIdAndStatusIn(
+                eventId,
+                userId,
+                List.of(ParticipationStatus.SIGNED_UP, ParticipationStatus.WAITING_LIST)
+        )) {
+            throw new IllegalArgumentException(
+                    "User is not participating in this event."
+            );
+        }
+    }
+
+    // A user cannot sign up to an already started event
+    public void validateEventHasNotStarted(Event event) {
+        if (event.getDateTime().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Event has already started."
+            );
+        }
+    }
+
+    // Event must have free spots
+    public boolean validateEventHasAvailableSpots(Event event) {
+        return event.getMaxParticipants() > participatesRepository.countByEventIdAndStatus(event.getId(), ParticipationStatus.SIGNED_UP);
+    }
+
+    // GETTERS
+
+    public long getParticipantCount(Long eventId) {
+        return participatesRepository.countByEventIdAndStatus(
+                eventId, ParticipationStatus.SIGNED_UP
+        );
+    }
+
+    public List<Long> getParticipationIds(Long eventId, ParticipationStatus status) {
+        return participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+                        eventId, status
+                ).stream()
+                .map(Participates::getUserId)
+                .toList();
+    }
+
+    public int getPlaceOnWaitingList(Long eventId, Long userId) {
+        List<Participates> waitingList =
+                participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+                        eventId, ParticipationStatus.WAITING_LIST
+                );
+
+        return IntStream.range(0, waitingList.size())
+                .filter(i -> waitingList.get(i).getUserId().equals(userId))
+                .map(i -> i + 1)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "User was not found on waiting list"
+                ));
+    }
+
 }

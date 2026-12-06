@@ -1,7 +1,10 @@
 package dk.kin.eventserver.grpc;
 
+import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.services.EventService;
+import dk.kin.eventserver.services.ParticipationService;
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
 import jakarta.validation.ConstraintViolationException;
@@ -19,9 +22,11 @@ import java.util.stream.Collectors;
 public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
     private final EventService eventService;
+    private final ParticipationService participationService;
 
-    public EventGrpcService(EventService eventService) {
+    public EventGrpcService(EventService eventService, ParticipationService participationService) {
         this.eventService = eventService;
+        this.participationService = participationService;
     }
 
     @Override
@@ -138,6 +143,50 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
         } catch (Exception e) {
             log.error("Unexpected error while retrieving all events", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
+    @Override
+    public void getEventDetails(
+            GetEventDetailsRequest request,
+            StreamObserver<EventDetailsResponse> responseObserver) {
+        try {
+            Event event = eventService.getEventById(request.getEventId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Event not found."));
+
+            EventDetailsResponse eventDetailsResponse = EventDetailsResponse.newBuilder()
+                    .setEventId(event.getId())
+                    .setTitle(event.getTitle())
+                    .setShortDescription(event.getShortDescription())
+                    .setLongDescription(event.getLongDescription())
+                    .setLocation(event.getLocation())
+                    .setMaxParticipants(event.getMaxParticipants())
+                    .setDateTime(event.getDateTime().toString())
+                    .addAllHostIds(event.getHostIds())
+                    .setParticipantCount(participationService.getParticipantCount(event.getId()))
+                    .addAllSignedUpUserIds(participationService.getParticipationIds(event.getId(), ParticipationStatus.SIGNED_UP))
+                    .addAllWaitingListUserIds(participationService.getParticipationIds(event.getId(), ParticipationStatus.WAITING_LIST))
+                    .build();
+
+            responseObserver.onNext(eventDetailsResponse);
+            responseObserver.onCompleted();
+        } catch (ResourceNotFoundException e) {
+            log.debug("Event details request failed: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.NOT_FOUND
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while retrieving event details", e);
 
             responseObserver.onError(
                     Status.INTERNAL

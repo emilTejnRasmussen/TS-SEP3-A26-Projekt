@@ -4,6 +4,7 @@ import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.services.EventService;
 import dk.kin.eventserver.services.ParticipationService;
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
@@ -16,6 +17,7 @@ import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Slf4j
 @GrpcService
@@ -170,8 +172,14 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .setDateTime(event.getDateTime().toString())
                     .addAllHostIds(event.getHostIds())
                     .setParticipantCount(participationService.getParticipantCount(event.getId()))
-                    .addAllSignedUpUserIds(participationService.getParticipationIds(event.getId(), ParticipationStatus.SIGNED_UP))
-                    .addAllWaitingListUserIds(participationService.getParticipationIds(event.getId(), ParticipationStatus.WAITING_LIST))
+                    .addAllSignedUpUsers(toParticipantDetails(
+                            participationService.getParticipationsByStatus(
+                                    event.getId(), ParticipationStatus.SIGNED_UP),
+                            ParticipationStatus.SIGNED_UP))
+                    .addAllWaitingListUsers(toParticipantDetails(
+                            participationService.getParticipationsByStatus(
+                                    event.getId(), ParticipationStatus.WAITING_LIST),
+                            ParticipationStatus.WAITING_LIST))
                     .build();
 
             responseObserver.onNext(eventDetailsResponse);
@@ -194,5 +202,25 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                             .asRuntimeException()
             );
         }
+    }
+
+    private List<ParticipantDetails> toParticipantDetails(
+            List<Participates> participations,
+            ParticipationStatus status) {
+
+        return IntStream.range(0, participations.size())
+                .mapToObj(i -> {
+                    Participates participation = participations.get(i);
+
+                    int placeOnWaitingList =
+                            status == ParticipationStatus.WAITING_LIST ? i + 1 : 0;
+
+                    return ParticipantDetails.newBuilder()
+                            .setUserId(participation.getUserId())
+                            .setSignupTime(participation.getSignupTime().toString())
+                            .setPlaceOnWaitingList(placeOnWaitingList)
+                            .build();
+                })
+                .toList();
     }
 }

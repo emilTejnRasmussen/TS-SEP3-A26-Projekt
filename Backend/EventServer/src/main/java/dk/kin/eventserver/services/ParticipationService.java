@@ -163,6 +163,10 @@ public class ParticipationService {
                 .toList();
     }
 
+    public List<Participates> getParticipationsByStatus(Long eventId, ParticipationStatus status) {
+        return participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(eventId, status);
+    }
+
     public int getPlaceOnWaitingList(Long eventId, Long userId) {
         List<Participates> waitingList =
                 participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(

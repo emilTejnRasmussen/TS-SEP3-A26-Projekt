@@ -34,9 +34,37 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
         );
     }
 
-    public Task<EventResponse> GetEventByIdAsync(long id)
+    public async Task<EventDetailsGrpcResponse> GetEventByIdAsync(long id)
     {
-        throw new NotImplementedException();
+        var response = await client.GetEventDetailsAsync(
+            new Proto.GetEventDetailsRequest
+            {
+                EventId = id
+            });
+
+        return new EventDetailsGrpcResponse(
+            response.EventId,
+            response.Title,
+            response.ShortDescription,
+            response.LongDescription,
+            response.Location,
+            response.MaxParticipants,
+            DateTime.Parse(response.DateTime, CultureInfo.InvariantCulture),
+            response.HostIds.ToList(),
+            response.ParticipantCount,
+            response.SignedUpUsers.Select(MapParticipant).ToList(),
+            response.WaitingListUsers.Select(MapParticipant).ToList()
+        );
+    }
+
+    private static ParticipantGrpcResponse MapParticipant(
+        Proto.ParticipantDetails participant)
+    {
+        return new ParticipantGrpcResponse(
+            participant.UserId,
+            DateTime.Parse(participant.SignupTime, CultureInfo.InvariantCulture),
+            participant.PlaceOnWaitingList
+        );
     }
 
     public async Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)

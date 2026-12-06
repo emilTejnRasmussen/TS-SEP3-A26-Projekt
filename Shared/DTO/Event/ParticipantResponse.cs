@@ -1,7 +1,8 @@
-namespace DTO.Event
+namespace DTO.Event;
 
 public record ParticipantResponse(
     long UserId,
     string Name,
-    DateTime SignupTime
+    DateTime SignupTime,
+    int? PlaceOnWaitingList
 );

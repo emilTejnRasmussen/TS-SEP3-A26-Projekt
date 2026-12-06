@@ -35,3 +35,9 @@ message ParticipationResponse {
   ParticipationStatus status = 3;
   int32 place_on_waiting_list = 4;
 }
+
+message ParticipantDetails {
+  int64 user_id = 1;
+  string signup_time = 2;
+  int32 place_on_waiting_list = 3;
+}

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package kin.events;
 
+import "participation.proto";
+
 option java_multiple_files = true;
 option java_package = "dk.kin.eventserver.grpc";
 
@@ -65,6 +67,6 @@ message EventDetailsResponse {
   string date_time = 7;
   repeated int64 host_ids = 8;
   int64 participant_count = 9;
-  repeated int64 signed_up_user_ids = 10;
-  repeated int64 waiting_list_user_ids = 11;
+  repeated ParticipantDetails signed_up_users = 10;
+  repeated ParticipantDetails waiting_list_users = 11;
 }

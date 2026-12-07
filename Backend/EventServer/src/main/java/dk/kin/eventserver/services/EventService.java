@@ -7,12 +7,14 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,6 +58,7 @@ public class EventService {
         return eventRepository.findByHostIdsContaining(hostId);
     }
 
+    @Transactional(readOnly = true)
     public Page<Event> browseEvents(
             int page,
             int size,
@@ -84,6 +87,10 @@ public class EventService {
                         .and(Sort.by("id").ascending())
         );
 
-        return eventRepository.findAll(spec, pageable);
+        Page<Event> events = eventRepository.findAll(spec, pageable);
+
+        events.forEach(event -> Hibernate.initialize(event.getHostIds()));
+
+        return events;
     }
 }

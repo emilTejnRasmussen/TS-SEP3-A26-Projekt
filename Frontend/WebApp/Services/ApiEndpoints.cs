@@ -12,4 +12,11 @@ public static class ApiEndpoints
     // Går gennem User Server, som videresender til Event Server via gRPC.
     public const string Events = Prefix + "Events";
     public const string MyEvents = Events + "/me";
+
+    public static string EventById(long id) => $"{Events}/{id}";
+
+    public static string JoinEvent(long eventId) => $"{Events}/{eventId}/join";
+
+    public static string CancelParticipation(long eventId) => $"{Events}/{eventId}/cancel";
+
 }

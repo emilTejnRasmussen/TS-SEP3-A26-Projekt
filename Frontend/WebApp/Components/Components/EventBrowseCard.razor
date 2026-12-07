@@ -1,0 +1,16 @@
+<EventCard Id="Event.Id"
+           Title="@Event.Title"
+           ShortDescription="@Event.ShortDescription"
+           DateTime="Event.DateTime"
+           HostName="@PrimaryHostName"
+           AvailableSpots="Event.AvailableSpots"
+           IsFullyBooked="Event.IsFullyBooked" />
+
+@code {
+    [Parameter, EditorRequired]
+    public EventBrowseItem Event { get; set; } = default!;
+
+    private string? PrimaryHostName =>
+        Event.Hosts.FirstOrDefault(h => h.Id == Event.PrimaryHostId)?.Name
+        ?? Event.Hosts.FirstOrDefault()?.Name;
+}

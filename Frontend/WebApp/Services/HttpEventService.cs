@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using DTO.Event;
 
@@ -26,4 +27,37 @@ public class HttpEventService(HttpClient client) : IEventService
         return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
                ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
     }
+
+    public async Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request)
+    {
+        using var response = await client.GetAsync(BuildBrowseUrl(request));
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<EventBrowseResponse>()
+            ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
+    }
+
+private static string BuildBrowseUrl(EventBrowseRequest request)
+{
+    var query = new List<string>
+    {
+        $"page={request.Page}",
+        $"size={request.Size}"
+    };
+
+    if(request.MaxParticipants is { } max)
+    query.Add ($"maxParticipants={max}");
+
+    if(request.StartsAfter is { } after)
+    {query.Add($"startsAfter={FormatDate(after)}");
+    }
+
+    if(request.StartsBefore is { } before)
+    {query.Add($"startsBefore={FormatDate(before)}");
+    }
+
+    return $"{ApiEndpoints.Events}?{string.Join("&", query)}";
+}
+
+private static string FormatDate(DateTime date) =>
+    Uri.EscapeDataString(date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
 }

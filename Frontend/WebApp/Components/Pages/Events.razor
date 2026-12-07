@@ -1,64 +1,141 @@
 @page "/events"
+@using System.Net
+@using WebApp.Components.Components
 @inject IEventService EventService
+@inject ILogger<Events> Logger
 
 <PageTitle>Begivenheder</PageTitle>
 
-<h1>Begivenheder</h1>
+<div class="page-container" lang="da">
+    <header class="section-header">
+        <h1>Events</h1>
+        <p class="text-muted">Find noget at lave – og nogen at dele det med.</p>
+    </header>
 
-<AuthorizeView>
-    <a class="btn btn-primary mb-3" href="events/create">Opret begivenhed</a>
-</AuthorizeView>
-
-@if (error is not null)
-{
-    <div class="alert alert-danger">@error</div>
-}
-else if (events is null)
-{
-    <p><em>Henter begivenheder...</em></p>
-}
-else if (events.Count == 0)
-{
-    <p>Der er ingen begivenheder endnu.</p>
-}
-else
-{
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Titel</th>
-                <th>Beskrivelse</th>
-                <th>Placering</th>
-                <th>Tidspunkt</th>
-            </tr>
-        </thead>
-        <tbody>
+    @if (isLoading)
+    {
+        <p class="text-muted" role="status">Henter events...</p>
+    }
+    else if (error is not null)
+    {
+        <div class="surface card-body flex-column align-start gap-md">
+            <p class="validation-message" role="alert">@error</p>
+            <button type="button" class="btn btn-secondary" @onclick="LoadAsync">Prøv igen</button>
+        </div>
+    }
+    else if (events.Count == 0)
+    {
+        <p class="text-muted">Der er ingen kommende events.</p>
+    }
+    else
+    {
+        <div class="grid grid-4">
             @foreach (var ev in events)
             {
-                <tr>
-                    <td>@ev.Title</td>
-                    <td>@ev.ShortDescription</td>
-                    <td>@ev.Location</td>
-                    <td>@ev.DateTime.ToString("dd-MM-yyyy HH:mm")</td>
-                </tr>
+                <EventCard @key="ev.Id"
+                           Id="ev.Id"
+                           Title="@ev.Title"
+                           ShortDescription="@ev.ShortDescription"
+                           DateTime="ev.DateTime"
+                           HostName="@PrimaryHostName(ev)"
+                           AvailableSpots="ev.AvailableSpots"
+                           IsFullyBooked="ev.IsFullyBooked" />
             }
-        </tbody>
-    </table>
-}
+        </div>
+
+        @if (loadMoreError is not null)
+        {
+            <p class="validation-message" role="alert">@loadMoreError</p>
+        }
+
+        @if (hasMore)
+        {
+            <div class="flex justify-center section">
+                <button type="button" class="btn btn-secondary" disabled="@isLoadingMore" @onclick="LoadMoreAsync">
+                    @(isLoadingMore ? "Henter..." : "Vis flere")
+                </button>
+            </div>
+        }
+    }
+</div>
 
 @code {
-    private List<EventOverviewResponse>? events;
-    private string? error;
+    private List<EventBrowseItem> events = [];
+    private int currentPage;
+    private bool hasMore;
 
-    protected override async Task OnInitializedAsync()
+    private bool isLoading;
+    private bool isLoadingMore;
+    private string? error;
+    private string? loadMoreError;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        if (isLoading) return;
+
+        isLoading = true;
+        error = null;
+        loadMoreError = null;
         try
         {
-            events = await EventService.GetAllAsync();
+            var response = await EventService.BrowseAsync(new EventBrowseRequest());
+
+            events = response.Events;
+            currentPage = response.Page;
+            hasMore = response.HasNext;
         }
         catch (Exception e)
         {
-            error = $"Kunne ikke hente begivenheder: {e.Message}";
+            error = ToMessage(e);
         }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+    private async Task LoadMoreAsync()
+    {
+        if (isLoadingMore) return;
+
+        isLoadingMore = true;
+        loadMoreError = null;
+        try
+        {
+            var response = await EventService.BrowseAsync(new EventBrowseRequest { Page = currentPage + 1 });
+
+            events.AddRange(response.Events);
+            currentPage = response.Page;
+            hasMore = response.HasNext;
+        }
+        catch (Exception e)
+        {
+            loadMoreError = ToMessage(e);
+        }
+        finally
+        {
+            isLoadingMore = false;
+        }
+    }
+
+    private static string? PrimaryHostName(EventBrowseItem ev) =>
+        ev.Hosts.FirstOrDefault(h => h.Id == ev.PrimaryHostId)?.Name
+        ?? ev.Hosts.FirstOrDefault()?.Name;
+
+    private string ToMessage(Exception e)
+    {
+        if (e is not (ApiException or HttpRequestException or TaskCanceledException))
+            Logger.LogError(e, "Loading events failed");
+
+        return e switch
+        {
+            ApiException { StatusCode: HttpStatusCode.ServiceUnavailable }
+                => "Events er ikke tilgængelige lige nu. Prøv igen om lidt.",
+            ApiException => "Events kunne ikke hentes. Prøv igen om lidt.",
+            HttpRequestException => "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.",
+            TaskCanceledException => "Serveren svarede ikke i tide. Prøv igen om lidt.",
+            _ => "Der opstod en uventet fejl. Prøv igen om lidt."
+        };
     }
 }

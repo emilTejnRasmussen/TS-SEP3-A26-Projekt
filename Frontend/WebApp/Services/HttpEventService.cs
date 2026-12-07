@@ -13,13 +13,6 @@ public class HttpEventService(HttpClient client) : IEventService
         return (await response.Content.ReadFromJsonAsync<EventResponse>())!;
     }
 
-    public async Task<List<EventOverviewResponse>> GetAllAsync()
-    {
-        var response = await client.GetAsync(ApiEndpoints.Events);
-        await ApiException.ThrowIfFailedAsync(response);
-        return await response.Content.ReadFromJsonAsync<List<EventOverviewResponse>>() ?? [];
-    }
-
     public async Task<MyEventsResponse> GetMyEventsAsync()
     {
         using var response = await client.GetAsync(ApiEndpoints.MyEvents);
@@ -55,7 +48,7 @@ private static string BuildBrowseUrl(EventBrowseRequest request)
     {query.Add($"startsBefore={FormatDate(before)}");
     }
 
-    return $"{ApiEndpoints.Events}?{string.Join("&", query)}";
+    return $"{ApiEndpoints.BrowseEvents}?{string.Join("&", query)}";
 }
 
 private static string FormatDate(DateTime date) =>

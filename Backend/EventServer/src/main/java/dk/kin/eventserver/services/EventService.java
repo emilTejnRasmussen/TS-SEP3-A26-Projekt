@@ -89,7 +89,7 @@ public class EventService {
 
         Page<Event> events = eventRepository.findAll(spec, pageable);
 
-        events.forEach(event -> Hibernate.initialize(event.getHostIds()));
+        events.forEach(Event::initializeHostIds);
 
         return events;
     }

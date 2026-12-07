@@ -43,8 +43,9 @@ message EventBrowseItem {
   string short_description = 3;
   string date_time = 4;
   string location = 5;
-  int64 primary_host_id = 6;
+  optional int64 primary_host_id = 6;
   int32 available_spots = 7;
+  repeated int64 host_ids = 8;
 }
 
 message EventResponse {

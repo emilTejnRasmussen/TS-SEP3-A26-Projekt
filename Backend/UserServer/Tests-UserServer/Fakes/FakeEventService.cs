@@ -47,6 +47,11 @@ public class FakeEventService : IEventService
         return Task.FromResult(MyEvents);
     }
 
+    public Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request)
+    {
+        throw new NotImplementedException();
+    }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {

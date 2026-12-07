@@ -242,10 +242,11 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                 .setTitle(event.getTitle())
                 .setShortDescription(event.getShortDescription())
                 .setDateTime(event.getDateTime().toString())
+                .addAllHostIds(event.getHostIds())
 
-                // TODO: Map safe location from Create Event #5
-                // TODO: Map primary host ID from Create Event #5
-                // TODO: Calculate available spots from Join Event #8
+                // TODO: Map safe location
+                // TODO: Map primary host ID
+                // TODO: Calculate available spots
 
                 .build();
     }

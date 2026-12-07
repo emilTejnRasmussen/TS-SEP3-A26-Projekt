@@ -26,4 +26,13 @@ public class HttpEventService(HttpClient client) : IEventService
         return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
                ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
     }
+
+    public async Task<EventDetailsResponse> GetByIdAsync(long id)
+    {
+        var response = await client.GetAsync($"{ApiEndpoints.Events}/{id}");
+        await ApiException.ThrowIfFailedAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<EventDetailsResponse>()
+            ?? throw new ApiException("Serveren returnerede ikke eventdetaljer.");
+    }
 }

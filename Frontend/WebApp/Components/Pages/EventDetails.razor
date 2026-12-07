@@ -1,0 +1,316 @@
+@page "/events/{Id:long}"
+
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IEventService EventService
+@inject NavigationManager Navigation
+
+<PageTitle>@(Event?.Title ?? "Event detaljer")</PageTitle>
+
+<div class="content-container">
+
+    @if (IsLoading)
+    {
+        <div class="card surface p-lg">
+            <p class="text-muted">Henter eventoplysninger...</p>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="card surface p-lg">
+            <h2>Kunne ikke hente eventet</h2>
+
+            <p class="text-muted">@ErrorMessage</p>
+
+            <button class="btn btn-primary"
+                    @onclick="LoadEventAsync">
+                Prøv igen
+            </button>
+        </div>
+    }
+    else if (Event is not null)
+    {
+        <article class="flex-column gap-lg">
+
+            @* Event header *@
+            <section class="card surface p-lg flex-column gap-md">
+
+                <h1>@Event.Title</h1>
+
+                <p class="text-muted">
+                    @Event.ShortDescription
+                </p>
+
+            </section>
+
+            @* Event information *@
+            <section class="card surface p-lg flex-column gap-md">
+
+                <h2>Om begivenheden</h2>
+
+                <p>@Event.LongDescription</p>
+
+                <div class="flex-column gap-sm">
+
+                    <div>
+                        <i class="bi bi-calendar-event"
+                           aria-hidden="true"></i>
+
+                        @Event.DateTime.ToString(
+                            "d. MMMM yyyy",
+                            DanishCulture)
+                    </div>
+
+                    <div>
+                        <i class="bi bi-clock"
+                           aria-hidden="true"></i>
+
+                        @Event.DateTime.ToString(
+                            "HH:mm",
+                            DanishCulture)
+                    </div>
+
+                    <div>
+                        <i class="bi bi-geo-alt"
+                           aria-hidden="true"></i>
+
+                        @DisplayLocation
+                    </div>
+
+                </div>
+
+            </section>
+
+            @* Hosts *@
+            <section class="card surface p-lg flex-column gap-md">
+
+                <h2>Værter</h2>
+
+                @foreach (var host in Event.Hosts)
+                {
+                    <div>
+                        @host.Name
+                    </div>
+                }
+
+            </section>
+
+            @* Participation overview *@
+            <section class="card surface p-lg flex-column gap-md">
+
+                <h2>Deltagere</h2>
+
+                <div class="flex justify-between">
+
+                    <span>
+                        @Event.CurrentParticipants /
+                        @Event.MaxParticipants deltagere
+                    </span>
+
+                    <span>
+                        @AvailablePlaces ledige pladser
+                    </span>
+
+                </div>
+
+                <div class="progress-bar-container"
+                     role="progressbar"
+                     aria-valuenow="@Event.CurrentParticipants"
+                     aria-valuemin="0"
+                     aria-valuemax="@Event.MaxParticipants"
+                     aria-label="Antal tilmeldte deltagere">
+
+                    <div class="progress-bar-fill"
+                         style="@($"width: {ParticipationPercentage}%")">
+                    </div>
+
+                </div>
+
+                @if (IsFullyBooked)
+                {
+                    <p class="text-muted">
+                        Eventet er fuldt booket.
+                    </p>
+                }
+
+            </section>
+
+            @* User-specific information *@
+            <section class="card surface p-lg flex-column gap-md">
+
+                @if (!IsAuthenticated)
+                {
+                    <h2>Vil du deltage?</h2>
+
+                    <p>
+                        Log ind eller opret en bruger for at
+                        tilmelde dig begivenheden.
+                    </p>
+
+                    <div class="flex gap-md">
+                        <a href="/login" class="btn btn-primary">
+                            Log ind
+                        </a>
+
+                        <a href="/register" class="btn btn-secondary">
+                            Opret bruger
+                        </a>
+                    </div>
+                }
+                else if (IsHost)
+                {
+                    <h2>Du er vært for dette event</h2>
+                }
+                else if (IsJoined)
+                {
+                    <h2>Du er tilmeldt</h2>
+
+                    <p class="text-muted">
+                        Din tilmeldingsstatus:
+                        @ParticipationStatus
+                    </p>
+                }
+                else if (IsFullyBooked)
+                {
+                    <h2>Ingen ledige pladser</h2>
+
+                    <p>
+                        Det er desværre ikke muligt at tilmelde sig
+                        dette event lige nu.
+                    </p>
+                }
+                else
+                {
+                    <h2>Vil du deltage?</h2>
+
+                    <button class="btn btn-primary"
+                            disabled>
+                        Tilmeld dig
+                    </button>
+                }
+
+            </section>
+
+            @* Host-only participant list *@
+            @if (IsHost)
+            {
+                <section class="card surface p-lg flex-column gap-md">
+
+                    <h2>Tilmeldte deltagere</h2>
+
+                    @if (Event.Participants.Count == 0)
+                    {
+                        <p class="text-muted">
+                            Der er endnu ingen tilmeldte deltagere.
+                        </p>
+                    }
+                    else
+                    {
+                        @foreach (var participant in Event.Participants)
+                        {
+                            <div>
+                                @participant.Name
+                            </div>
+                        }
+                    }
+
+                </section>
+            }
+
+        </article>
+    }
+
+</div>
+
+@code {
+
+    private static readonly CultureInfo DanishCulture =
+        CultureInfo.GetCultureInfo("da-DK");
+
+    [Parameter]
+    public long Id { get; set; }
+
+    private EventDetailsResponse? Event { get; set; }
+
+    private bool IsLoading { get; set; } = true;
+
+    private string? ErrorMessage { get; set; }
+
+    private bool IsAuthenticated { get; set; }
+
+    private bool IsHost { get; set; }
+
+    private bool IsJoined { get; set; }
+
+    private string? ParticipationStatus { get; set; }
+
+    private int AvailablePlaces =>
+        Event is null
+            ? 0
+            : Math.Max(
+                0,
+                Event.MaxParticipants - Event.CurrentParticipants);
+
+    private bool IsFullyBooked =>
+        Event is not null &&
+        Event.CurrentParticipants >= Event.MaxParticipants;
+
+    private int ParticipationPercentage =>
+        Event is null || Event.MaxParticipants <= 0
+            ? 0
+            : (int)Math.Clamp(
+                Event.CurrentParticipants * 100.0 /
+                Event.MaxParticipants,
+                0,
+                100);
+
+    private string DisplayLocation =>
+        Event is null
+            ? string.Empty
+            : Event.AddressHidden && !IsJoined && !IsHost
+                ? Event.ApproximateLocation
+                : Event.Location;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadEventAsync();
+    }
+
+    private async Task LoadEventAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            // Hentes fra den eksisterende authentication-løsning.
+            // Skal kobles til jeres konkrete implementation.
+
+            // Hent event fra frontend-service.
+            Event = await EventService.GetEventByIdAsync(Id);
+
+            if (Event is null)
+            {
+                ErrorMessage = "Eventet findes ikke.";
+                return;
+            }
+
+            // Disse værdier skal komme fra authentication
+            // og eventets response DTO.
+            IsAuthenticated = false;
+            IsHost = false;
+            IsJoined = false;
+        }
+        catch (Exception)
+        {
+            ErrorMessage =
+                "Der opstod en fejl ved hentning af eventet. " +
+                "Kontrollér forbindelsen, og prøv igen.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+}

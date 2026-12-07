@@ -12,7 +12,9 @@ public record EventDetailsResponse(
     int ParticipantCount,
     int AvailableSpots,
     bool IsHost,
-    bool IsParticipating,
+    bool IsSignedUp,
+    bool IsOnWaitingList,
+    int PlaceOnWaitingList,
     bool IsFullyBooked,
     List<ParticipantResponse>? Participants
 );

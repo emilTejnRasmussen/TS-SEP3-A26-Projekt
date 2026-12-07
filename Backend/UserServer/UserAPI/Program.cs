@@ -49,6 +49,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<IEventGrpcClient, EventGrpcClient>();
+builder.Services.AddScoped<IParticipationGrpcClient, ParticipationGrpcClient>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -58,6 +59,16 @@ builder.Services.AddScoped<ITokenService, JwtTokenService>();
 
 builder.Services
     .AddGrpcClient<Kin.Events.EventService.EventServiceClient>(
+        options =>
+        {
+            options.Address = new Uri(
+                builder.Configuration["Grpc:EventServer"]
+                ?? throw new InvalidOperationException(
+                    "EventServer address is missing."));
+        });
+
+builder.Services
+    .AddGrpcClient<Kin.Events.ParticipationService.ParticipationServiceClient>(
         options =>
         {
             options.Address = new Uri(

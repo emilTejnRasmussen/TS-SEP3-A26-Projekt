@@ -9,6 +9,8 @@ import dk.kin.eventserver.entities.ParticipationStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -60,6 +62,15 @@ public class ParticipationService {
 
         participatesRepository.save(participation);
 
+        participatesRepository.save(participation);
+
+        logAfterCommit(() -> log.info(
+                "User {} joined event {} with status {}",
+                userId,
+                eventId,
+                status
+        ));
+
         return status;
     }
 
@@ -94,6 +105,12 @@ public class ParticipationService {
         }
 
         participatesRepository.save(participation);
+
+        logAfterCommit(() -> log.info(
+                "User {} cancelled participation in event {}",
+                userId,
+                eventId
+        ));
     }
 
 
@@ -180,6 +197,18 @@ public class ParticipationService {
                 .orElseThrow(() -> new IllegalStateException(
                         "User was not found on waiting list"
                 ));
+    }
+
+    // LOGGING AFTER TRANSACTION COMMITTED
+    private void logAfterCommit(Runnable logAction) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        logAction.run();
+                    }
+                }
+        );
     }
 
 }

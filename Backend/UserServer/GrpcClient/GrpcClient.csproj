@@ -12,7 +12,7 @@
           GrpcServices="Client"
           ProtoRoot="../../../Contracts/proto"/>
         <Protobuf Include="../../../Contracts/proto/participation.proto"
-                GrpcServices="None"
+                GrpcServices="Client"
                 ProtoRoot="../../../Contracts/proto"/>
     </ItemGroup>
 

@@ -6,8 +6,9 @@ public record EventBrowseItem(
     string ShortDescription,
     DateTime DateTime,
     string Location,
-    string HostName,
-    int AvailableSpots
+    List<HostResponse> Hosts,
+    int AvailableSpots,
+    long? PrimaryHostId
 )
 {
     public bool IsFullyBooked => AvailableSpots <= 0;

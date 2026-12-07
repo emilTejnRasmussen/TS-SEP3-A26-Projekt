@@ -1,4 +1,5 @@
-﻿using DTO.Event;
+﻿using System.Globalization;
+using DTO.Event;
 using GrpcClient;
 using Repository;
 using Service.Interface;
@@ -31,6 +32,44 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
     public Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)
     {
         return eventClient.GetManyAsync(hostId);
+    }
+    
+    public async Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request)
+    {
+        var response = await eventClient.BrowseEventsAsync(request);
+
+        var events = new List<EventBrowseItem>();
+
+        foreach (var e in response.Events)
+        {
+            var hosts = new List<HostResponse>();
+
+            foreach (var hostId in e.HostIds)
+            {
+                var user = await userRepository.GetSingleByIdAsync(hostId);
+
+                hosts.Add(new HostResponse(user.Id, user.Name));
+            }
+
+            events.Add(new EventBrowseItem(
+                e.Id,
+                e.Title,
+                e.ShortDescription,
+                DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture),
+                e.Location,
+                hosts,
+                e.AvailableSpots,
+                e.HasPrimaryHostId ? e.PrimaryHostId : null
+            ));
+        }
+
+        return new EventBrowseResponse(
+            events,
+            response.Page,
+            response.Size,
+            response.TotalElements,
+            response.TotalPages
+        );
     }
     
     public async Task<MyEventsResponse> GetMyEventsAsync(long userId)

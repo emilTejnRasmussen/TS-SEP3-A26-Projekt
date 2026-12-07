@@ -60,4 +60,32 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
             ))
             .ToList();
     }
+    
+    public async Task<Proto.BrowseEventsResponse> BrowseEventsAsync(EventBrowseRequest request)
+    {
+        var grpcRequest = new Proto.BrowseEventsRequest
+        {
+            Page = request.Page,
+            Size = request.Size
+        };
+
+        if (request.MaxParticipants.HasValue)
+        {
+            grpcRequest.MaxParticipants = request.MaxParticipants.Value;
+        }
+
+        if (request.StartsAfter.HasValue)
+        {
+            grpcRequest.StartsAfter = request.StartsAfter.Value
+                .ToString("yyyy-MM-dd'T'HH:mm:ss");
+        }
+
+        if (request.StartsBefore.HasValue)
+        {
+            grpcRequest.StartsBefore = request.StartsBefore.Value
+                .ToString("yyyy-MM-dd'T'HH:mm:ss");
+        }
+
+        return await client.BrowseEventsAsync(grpcRequest);
+    }
 }

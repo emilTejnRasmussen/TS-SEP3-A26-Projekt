@@ -39,6 +39,14 @@ public class EventsController(IEventService eventService) : ApiControllerBase
         return Ok(response);
     }
     
+    [HttpGet("browse")]
+    public async Task<IActionResult> BrowseEvents([FromQuery] EventBrowseRequest request)
+    {
+        var response = await eventService.BrowseEventsAsync(request);
+
+        return Ok(response);
+    }
+    
     [Authorize]
     [HttpGet("me")]
     public async Task<IActionResult> GetMyEvents()

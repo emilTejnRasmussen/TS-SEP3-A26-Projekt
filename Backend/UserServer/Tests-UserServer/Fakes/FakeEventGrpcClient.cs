@@ -38,4 +38,10 @@ public class FakeEventGrpcClient : IEventGrpcClient
     {
         throw new NotImplementedException();
     }
+    
+    public Task<Kin.Events.BrowseEventsResponse> BrowseEventsAsync(
+        EventBrowseRequest request)
+    {
+        throw new NotImplementedException();
+    }
 }

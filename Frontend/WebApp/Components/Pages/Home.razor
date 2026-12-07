@@ -7,7 +7,7 @@
 <PageTitle>KIN</PageTitle>
 
 <div class="page-container" lang="da">
-    <header class="section">
+    <header class="section-header">
         <h1>Noget at lave.<br />Nogen at dele det med.</h1>
         <p class="text-muted">Spontane oplevelser for alle.</p>
     </header>
@@ -25,53 +25,55 @@
     }
     else
     {
-        <section class="section" aria-labelledby="tonight-heading">
-            <div class="section-header flex-between align-center">
-                <h2 id="tonight-heading">I aften</h2>
-                <a class="link-muted" href="/events">Se alle →</a>
-            </div>
-
-            @if (tonight.Count == 0)
-            {
-                <div class="surface card-body flex-column align-start gap-md">
-                    <p class="text-muted">Ingen events i aften.</p>
-                    <AuthorizeView>
-                        <Authorized>
-                            <a class="btn btn-primary" href="/events/create">Opret event</a>
-                        </Authorized>
-                        <NotAuthorized>
-                            <a class="btn btn-secondary" href="/login">Log ind for at oprette et event</a>
-                        </NotAuthorized>
-                    </AuthorizeView>
-                </div>
-            }
-            else
-            {
-                <div class="grid grid-4">
-                    @foreach (var ev in tonight)
-                    {
-                        @Card(ev)
-                    }
-                </div>
-            }
-        </section>
-
-        @if (smallGroups.Count > 0)
-        {
-            <section class="section" aria-labelledby="small-groups-heading">
-                <div class="section-header flex-between align-center">
-                    <h2 id="small-groups-heading">Små grupper</h2>
+        <div class="flex-column gap-lg">
+            <section class="flex-column gap-md" aria-labelledby="tonight-heading">
+                <div class="flex-between align-center">
+                    <h2 id="tonight-heading" class="section-title">I aften</h2>
                     <a class="link-muted" href="/events">Se alle →</a>
                 </div>
 
-                <div class="grid grid-3">
-                    @foreach (var ev in smallGroups)
-                    {
-                        @Card(ev)
-                    }
-                </div>
+                @if (tonight.Count == 0)
+                {
+                    <div class="surface card-body flex-column align-start gap-md">
+                        <p class="text-muted">Ingen events i aften.</p>
+                        <AuthorizeView>
+                            <Authorized>
+                                <a class="btn btn-primary" href="/events/create">Opret event</a>
+                            </Authorized>
+                            <NotAuthorized>
+                                <a class="btn btn-secondary" href="/login">Log ind for at oprette et event</a>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </div>
+                }
+                else
+                {
+                    <div class="grid grid-4">
+                        @foreach (var ev in tonight)
+                        {
+                            @Card(ev)
+                        }
+                    </div>
+                }
             </section>
-        }
+
+            @if (smallGroups.Count > 0)
+            {
+                <section class="flex-column gap-md" aria-labelledby="small-groups-heading">
+                    <div class="flex-between align-center">
+                        <h2 id="small-groups-heading" class="section-title">Små grupper</h2>
+                        <a class="link-muted" href="/events">Se alle →</a>
+                    </div>
+
+                    <div class="grid grid-4">
+                        @foreach (var ev in smallGroups)
+                        {
+                            @Card(ev)
+                        }
+                    </div>
+                </section>
+            }
+        </div>
     }
 </div>
 
@@ -108,7 +110,7 @@
             var smallGroupsTask = EventService.BrowseAsync(new EventBrowseRequest
             {
                 MaxParticipants = SmallGroupLimit,
-                Size = 3
+                Size = 4
             });
 
             await Task.WhenAll(tonightTask, smallGroupsTask);

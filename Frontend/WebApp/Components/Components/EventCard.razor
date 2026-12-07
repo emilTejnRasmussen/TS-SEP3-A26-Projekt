@@ -4,7 +4,7 @@
    aria-label="@($"Se eventet {Title}{(IsPast ? " (afsluttet)" : "")}")">
     <div class="event-card-image" aria-hidden="true"></div>
 
-    <div class="card-body flex-column flex-1 gap-md">
+    <div class="card-body flex-column flex-1 gap-sm">
         @if (IsPast || IsFullyBooked)
         {
             <div>

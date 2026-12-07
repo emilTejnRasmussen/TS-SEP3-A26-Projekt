@@ -1,18 +1,158 @@
 ﻿@page "/"
+@using System.Net
+@using WebApp.Components.Components
+@inject IEventService EventService
+@inject ILogger<Home> Logger
 
 <PageTitle>KIN</PageTitle>
 
-<h1>KIN</h1>
+<div class="page-container" lang="da">
+    <header class="section">
+        <h1>Noget at lave.<br />Nogen at dele det med.</h1>
+        <p class="text-muted">Spontane oplevelser for alle.</p>
+    </header>
 
-<p>Find, opret og tilmeld dig begivenheder.</p>
+    @if (isLoading)
+    {
+        <p class="text-muted" role="status">Henter events...</p>
+    }
+    else if (error is not null)
+    {
+        <div class="surface card-body flex-column align-start gap-md">
+            <p class="validation-message" role="alert">@error</p>
+            <button type="button" class="btn btn-secondary" @onclick="LoadAsync">Prøv igen</button>
+        </div>
+    }
+    else
+    {
+        <section class="section" aria-labelledby="tonight-heading">
+            <div class="section-header flex-between align-center">
+                <h2 id="tonight-heading">I aften</h2>
+                <a class="link-muted" href="/events">Se alle →</a>
+            </div>
 
-<a class="btn btn-primary me-2" href="events">Se begivenheder</a>
-<AuthorizeView>
-    <Authorized>
-        <a class="btn btn-outline-primary" href="events/create">Opret begivenhed</a>
-    </Authorized>
-    <NotAuthorized>
-        <a class="btn btn-outline-primary me-2" href="login">Log ind</a>
-        <a class="btn btn-outline-secondary" href="register">Opret bruger</a>
-    </NotAuthorized>
-</AuthorizeView>
+            @if (tonight.Count == 0)
+            {
+                <div class="surface card-body flex-column align-start gap-md">
+                    <p class="text-muted">Ingen events i aften.</p>
+                    <AuthorizeView>
+                        <Authorized>
+                            <a class="btn btn-primary" href="/events/create">Opret event</a>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a class="btn btn-secondary" href="/login">Log ind for at oprette et event</a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-4">
+                    @foreach (var ev in tonight)
+                    {
+                        @Card(ev)
+                    }
+                </div>
+            }
+        </section>
+
+        @if (smallGroups.Count > 0)
+        {
+            <section class="section" aria-labelledby="small-groups-heading">
+                <div class="section-header flex-between align-center">
+                    <h2 id="small-groups-heading">Små grupper</h2>
+                    <a class="link-muted" href="/events">Se alle →</a>
+                </div>
+
+                <div class="grid grid-3">
+                    @foreach (var ev in smallGroups)
+                    {
+                        @Card(ev)
+                    }
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private const int SmallGroupLimit = 5;
+
+    private List<EventBrowseItem> tonight = [];
+    private List<EventBrowseItem> smallGroups = [];
+
+    private bool isLoading;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (isLoading) return;
+
+        isLoading = true;
+        error = null;
+        try
+        {
+            // "I aften" = from 17:00, or from now if it's already later, until midnight
+            var now = DateTime.Now;
+            var tonightStart = DateTime.Today.AddHours(17);
+
+            var tonightTask = EventService.BrowseAsync(new EventBrowseRequest
+            {
+                StartsAfter = now > tonightStart ? now : tonightStart,
+                StartsBefore = DateTime.Today.AddDays(1),
+                Size = 4
+            });
+
+            var smallGroupsTask = EventService.BrowseAsync(new EventBrowseRequest
+            {
+                MaxParticipants = SmallGroupLimit,
+                Size = 3
+            });
+
+            await Task.WhenAll(tonightTask, smallGroupsTask);
+
+            tonight = tonightTask.Result.Events;
+            smallGroups = smallGroupsTask.Result.Events;
+        }
+        catch (Exception e)
+        {
+            error = ToMessage(e);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private RenderFragment Card(EventBrowseItem ev) =>
+        @<EventCard @key="ev.Id"
+                    Id="ev.Id"
+                    Title="@ev.Title"
+                    ShortDescription="@ev.ShortDescription"
+                    DateTime="ev.DateTime"
+                    HostName="@PrimaryHostName(ev)"
+                    AvailableSpots="ev.AvailableSpots"
+                    IsFullyBooked="ev.IsFullyBooked" />;
+
+    private static string? PrimaryHostName(EventBrowseItem ev) =>
+        ev.Hosts.FirstOrDefault(h => h.Id == ev.PrimaryHostId)?.Name
+        ?? ev.Hosts.FirstOrDefault()?.Name;
+
+    private string ToMessage(Exception e)
+    {
+        if (e is not (ApiException or HttpRequestException or TaskCanceledException))
+            Logger.LogError(e, "Loading home page events failed");
+
+        return e switch
+        {
+            ApiException { StatusCode: HttpStatusCode.ServiceUnavailable }
+                => "Events er ikke tilgængelige lige nu. Prøv igen om lidt.",
+            ApiException => "Events kunne ikke hentes. Prøv igen om lidt.",
+            HttpRequestException => "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.",
+            TaskCanceledException => "Serveren svarede ikke i tide. Prøv igen om lidt.",
+            _ => "Der opstod en uventet fejl. Prøv igen om lidt."
+        };
+    }
+}

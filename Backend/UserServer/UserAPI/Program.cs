@@ -39,10 +39,14 @@ builder.Services.AddControllers()
             });
         };
     });
-builder.Services.AddOpenApi();
-builder.Services.AddDbContext<AppDbContext>(options => 
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddOpenApi();
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Database connection string is missing.");
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -123,6 +127,7 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Dev tools - OpenApi & Swagger
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -132,14 +137,25 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/openapi/v1.json", "SEP3 User API");
     });
     
-    using var scope = app.Services.CreateScope();
-
-    var dbContext = scope.ServiceProvider
-        .GetRequiredService<AppDbContext>();
-
-    await dbContext.Database.MigrateAsync();
 }
 
+// Database initialization
+if (app.Environment.IsDevelopment() ||
+    app.Environment.IsEnvironment("Container"))
+    {
+        using (var scope = app.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Database.MigrateAsync();
+
+            /*
+            CanConnect og skrivning til consollen er fjernet.
+            Hvis migrering er der forbindelse til databasen.
+            */
+        }
+    }
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider

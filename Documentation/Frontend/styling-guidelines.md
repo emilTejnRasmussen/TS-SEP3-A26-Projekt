@@ -21,7 +21,7 @@ When designing, implementing or modifying frontend components, follow these guid
 
 Check `app.css` before adding CSS. The shared classes include:
 
-- **Layout:** `page-container`, `section`, `section-header`
+- **Layout:** `page-container`, `section`, `section-header`, `hero-page` (full-height page whose background goes up under the NavBar)
 - **Flex:** `flex`, `flex-column`, `flex-center`, `flex-between`, `flex-wrap`, `flex-1`
 - **Alignment:** `align-center`, `align-start`, `align-end`, `align-stretch`, `justify-center`, `justify-end`
 - **Spacing:** `gap-xs`, `gap-sm`, `gap-md`, `gap-lg`, `gap-xl`

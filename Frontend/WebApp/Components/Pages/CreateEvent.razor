@@ -1,91 +1,208 @@
 @page "/events/create"
+@using System.Globalization
+@using System.Net
+@implements IDisposable
 @inject IEventService EventService
 @using WebApp.Components.Components
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+@inject ILogger<CreateEvent> Logger
 
-<PageTitle>Opret begivenhed</PageTitle>
+<PageTitle>Opret event</PageTitle>
 
-<h1>Opret begivenhed</h1>
+<div class="page-container">
+    @if (!isAuthenticated)
+    {
+        <p class="text-muted" role="status">Kontrollerer login...</p>
+    }
+    else
+    {
+        <div class="create-event-layout">
+            <section class="surface create-event-form" aria-labelledby="create-event-heading">
+                <header class="section-header">
+                    <h1 id="create-event-heading">Opret event</h1>
+                    <p class="text-muted">Fortæl, hvad du vil lave, så andre kan være med.</p>
+                    <p class="text-muted text-small">Felter markeret med * skal udfyldes.</p>
+                </header>
 
-<AuthorizeView Context="auth">
-    <Authorized>
-        <p class="text-muted">Du bliver vært for begivenheden som <strong>@auth.User.Identity?.Name</strong>.</p>
+                <EditForm EditContext="editContext" OnValidSubmit="SubmitAsync" FormName="create-event" novalidate>
+                    <DataAnnotationsValidator />
 
-        <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="create-event" class="col-md-6">
-            <DataAnnotationsValidator />
+                    <fieldset class="form gap-lg" disabled="@isSubmitting" aria-busy="@isSubmitting">
+                        <div class="form-group">
+                            <label class="form-label" for="event-title">Titel *</label>
+                            <InputText id="event-title" class="form-control" @bind-Value="request.Title"
+                                       placeholder="Fx Udendørs filmhygge" aria-required="true" />
+                            <ValidationMessage For="() => request.Title" />
+                        </div>
 
-            <div class="mb-3">
-                <label class="form-label">Titel</label>
-                <InputText class="form-control" @bind-Value="request.Title" />
-                <ValidationMessage For="() => request.Title" />
-            </div>
+                        <div class="form-group">
+                            <label class="form-label" for="event-short-description">Kort beskrivelse *</label>
+                            <InputText id="event-short-description" class="form-control" @bind-Value="request.ShortDescription"
+                                       placeholder="Én sætning, der vises på kortet" aria-required="true" />
+                            <ValidationMessage For="() => request.ShortDescription" />
+                        </div>
 
-            <div class="mb-3">
-                <label class="form-label">Kort beskrivelse</label>
-                <InputText class="form-control" @bind-Value="request.ShortDescription" />
-                <ValidationMessage For="() => request.ShortDescription" />
-            </div>
+                        <div class="form-group">
+                            <label class="form-label" for="event-long-description">Lang beskrivelse (valgfri)</label>
+                            <InputTextArea id="event-long-description" class="form-control" rows="3"
+                                           @bind-Value="request.LongDescription"
+                                           placeholder="Hvad skal der ske, hvem er det for, og hvad skal man tage med?" />
+                            <ValidationMessage For="() => request.LongDescription" />
+                        </div>
 
-            <div class="mb-3">
-                <label class="form-label">Lang beskrivelse (valgfri)</label>
-                <InputTextArea class="form-control" rows="4" @bind-Value="request.LongDescription" />
-            </div>
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="event-location">Placering *</label>
+                                <InputText id="event-location" class="form-control" @bind-Value="request.Location"
+                                           placeholder="Adresse eller sted" aria-required="true" />
+                                <ValidationMessage For="() => request.Location" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="event-max-participants">Maksimalt antal deltagere *</label>
+                                <InputNumber id="event-max-participants" class="form-control" @bind-Value="request.MaxParticipants"
+                                             min="1" step="1" aria-required="true"
+                                             ParsingErrorMessage="Angiv et gyldigt helt antal deltagere." />
+                                <ValidationMessage For="() => request.MaxParticipants" />
+                            </div>
+                        </div>
 
-            <div class="mb-3">
-                <label class="form-label">Placering</label>
-                <InputText class="form-control" @bind-Value="request.Location" />
-                <ValidationMessage For="() => request.Location" />
-            </div>
+                        <div class="form-group">
+                            <label class="form-label" for="event-date-time">Dato og tidspunkt *</label>
+                            <InputDate id="event-date-time" Type="InputDateType.DateTimeLocal" class="form-control"
+                                       @bind-Value="request.DateTime" aria-required="true" aria-describedby="event-date-time-help"
+                                       ParsingErrorMessage="Angiv en gyldig dato og et tidspunkt." />
+                            <span id="event-date-time-help" class="text-muted text-small">Vælg en dato og et tidspunkt i fremtiden.</span>
+                            <ValidationMessage For="() => request.DateTime" />
+                        </div>
 
-            <div class="row">
-                <div class="col mb-3">
-                    <label class="form-label">Tidspunkt</label>
-                    <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="request.DateTime" />
-                </div>
-                <div class="col mb-3">
-                    <label class="form-label">Max deltagere</label>
-                    <InputNumber class="form-control" @bind-Value="request.MaxParticipants" />
-                    <ValidationMessage For="() => request.MaxParticipants" />
-                </div>
-            </div>
+                        <p class="text-muted text-small">Du bliver automatisk vært for eventet.</p>
 
-            <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Opret</button>
-            <a class="btn btn-link" href="events">Tilbage til begivenheder</a>
-        </EditForm>
+                        @if (error is not null)
+                        {
+                            <div class="validation-message" role="alert">@error</div>
+                        }
 
-        @if (message is not null)
-        {
-            <div class="alert @(isError ? "alert-danger" : "alert-success") mt-3">@message</div>
-        }
-    </Authorized>
-    <NotAuthorized>
-        <div class="alert alert-info">
-            Du skal være logget ind for at oprette en begivenhed.
-            <a href="@AuthNavigationHelper.GetLoginUrl("/events/create")">Log ind</a> eller <a href="@AuthNavigationHelper.GetRegisterUrl("/events/create")">opret en bruger</a>.
+        
+                        <div class="flex gap-md">
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@isSubmitting">
+                                @(isSubmitting ? "Opretter..." : "Opret event")
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    @onclick="Cancel">
+                                Annuller
+                            </button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </section>
         </div>
-    </NotAuthorized>
-</AuthorizeView>
+    }
+</div>
+
 
 @code {
-    private CreateEventRequest request = NewRequest();
-    private string? message;
-    private bool isError;
+    private static readonly CultureInfo DanishCulture = CultureInfo.GetCultureInfo("da-DK");
+    private readonly CreateEventRequest request = new()
+    {
+        MaxParticipants = 10,
+        // Samme tidszoneløse kontrakt som backendens Java LocalDateTime.
+        DateTime = DateTime.SpecifyKind(DateTime.Today.AddDays(1).AddHours(18), DateTimeKind.Unspecified)
+    };
+
+    private EditContext editContext = default!;
+    private ValidationMessageStore dateMessages = default!;
+    private string? error;
+    private bool isAuthenticated;
     private bool isSubmitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        editContext = new EditContext(request);
+        dateMessages = new ValidationMessageStore(editContext);
+        editContext.OnValidationRequested += ValidateDateTime;
+        editContext.OnFieldChanged += OnFieldChanged;
+        isAuthenticated = await RequireAuthenticationAsync();
+    }
+
+    private async Task<bool> RequireAuthenticationAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            return true;
+        }
+
+        Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl("/events/create"));
+        return false;
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        if (args.FieldIdentifier.FieldName == nameof(request.DateTime))
+        {
+            ValidateDateTime(sender, EventArgs.Empty);
+        }
+    }
+
+    private void ValidateDateTime(object? sender, EventArgs args)
+    {
+        var field = editContext.Field(nameof(request.DateTime));
+        dateMessages.Clear(field);
+        if (request.DateTime <= DateTime.Now)
+        {
+            dateMessages.Add(field, "Dato og tidspunkt skal være i fremtiden.");
+        }
+        editContext.NotifyValidationStateChanged();
+    }
 
     private async Task SubmitAsync()
     {
+        if (isSubmitting) return;
+
         isSubmitting = true;
-        message = null;
+        error = null;
         try
         {
-            var created = await EventService.CreateAsync(request);
-            message = $"Begivenhed \"{created.Title}\" oprettet (id {created.Id}).";
-            isError = false;
-            request = NewRequest();
+            if (!await RequireAuthenticationAsync()) return;
+
+            // Tidspunktet kan være passeret, mens formularen stod åben.
+            if (!editContext.Validate()) return;
+
+            request.DateTime = DateTime.SpecifyKind(request.DateTime, DateTimeKind.Unspecified);
+            await EventService.CreateAsync(request);
+            Navigation.NavigateTo("/");
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl("/events/create"));
+        }
+        catch (ApiException e)
+        {
+            error = e.StatusCode switch
+            {
+                HttpStatusCode.BadRequest => "Eventet kunne ikke oprettes. Kontrollér felterne og vælg et tidspunkt i fremtiden.",
+                HttpStatusCode.Forbidden => "Du har ikke tilladelse til at oprette et event.",
+                HttpStatusCode.Conflict => "Eventet kunne ikke oprettes på grund af en konflikt. Kontrollér oplysningerne og prøv igen.",
+                _ => "Eventet kunne ikke oprettes lige nu. Prøv igen om lidt."
+            };
+        }
+        catch (HttpRequestException)
+        {
+            error = "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Serveren svarede ikke i tide. Prøv igen om lidt.";
         }
         catch (Exception e)
         {
-            message = $"Kunne ikke oprette begivenhed: {e.Message}";
-            isError = true;
+            Logger.LogError(e, "Event creation failed");
+            error = "Der opstod en uventet fejl. Prøv igen om lidt.";
         }
         finally
         {
@@ -93,10 +210,11 @@
         }
     }
 
-    // Uden tidszone, fordi Event Serveren læser tidspunktet som Java LocalDateTime.
-    private static CreateEventRequest NewRequest() => new()
+    private void Cancel() => Navigation.NavigateTo("/");
+
+    public void Dispose()
     {
-        MaxParticipants = 10,
-        DateTime = DateTime.SpecifyKind(DateTime.Today.AddDays(1).AddHours(18), DateTimeKind.Unspecified)
-    };
+        editContext.OnValidationRequested -= ValidateDateTime;
+        editContext.OnFieldChanged -= OnFieldChanged;
+    }
 }

@@ -27,6 +27,8 @@ services:
       EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD}
     ports:
       - "9090:9090"
+    volumes:
+      - ./Backend/EventServer/logs:/app/logs
     restart: unless-stopped
 
 volumes:

@@ -5,6 +5,7 @@ import dk.kin.eventserver.entities.Event;
 import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.grpc.server.service.GrpcService;
 
 import java.time.LocalDateTime;
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @GrpcService
 public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
@@ -54,6 +56,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             responseObserver.onCompleted();
 
         } catch (DateTimeParseException e) {
+            log.debug("Event creation rejected: Invalid date format");
+
             responseObserver.onError(
                     Status.INVALID_ARGUMENT
                             .withDescription("Invalid date format")
@@ -67,6 +71,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                                     + ": " + violation.getMessage())
                     .collect(Collectors.joining("; "));
 
+            log.debug("Event creation rejected: Validation failed");
+
             responseObserver.onError(
                     Status.INVALID_ARGUMENT
                             .withDescription(errors)
@@ -74,6 +80,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             );
 
         } catch (IllegalArgumentException e) {
+            log.debug("Event creation rejected: {}", e.getMessage());
+
             responseObserver.onError(
                     Status.INVALID_ARGUMENT
                             .withDescription(e.getMessage())
@@ -81,6 +89,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             );
 
         } catch (IllegalStateException e) {
+            log.warn("Event creation failed: Invalid state", e);
+
             responseObserver.onError(
                     Status.FAILED_PRECONDITION
                             .withDescription(e.getMessage())
@@ -88,6 +98,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             );
 
         } catch (Exception e) {
+            log.error("Unexpected error while creating event", e);
+
             responseObserver.onError(
                     Status.INTERNAL
                             .withDescription("An unexpected error occurred")
@@ -97,11 +109,15 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     }
 
     @Override
-    public void getAllEvents(
-            Empty request,
+    public void getManyEvents(
+            GetManyEventsRequest request,
             StreamObserver<EventListResponse> responseObserver) {
         try {
-            List<Event> events = eventService.getAllEvents();
+            Long hostId = request.hasHostId()
+                    ? request.getHostId()
+                    : null;
+
+            List<Event> events = eventService.getManyEvents(hostId);
 
             EventListResponse.Builder eventListResponseBuilder = EventListResponse.newBuilder();
 
@@ -121,6 +137,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             responseObserver.onCompleted();
 
         } catch (Exception e) {
+            log.error("Unexpected error while retrieving all events", e);
+
             responseObserver.onError(
                     Status.INTERNAL
                             .withDescription("An unexpected error occurred")

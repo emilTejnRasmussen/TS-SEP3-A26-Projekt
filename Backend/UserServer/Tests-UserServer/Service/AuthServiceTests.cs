@@ -2,10 +2,11 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
-using Repository.Exceptions;
+using Microsoft.Extensions.Logging;
 using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests_UserServer.Service;
 
@@ -23,6 +24,7 @@ public class AuthServiceTests
     private FakeTokenService tokens = null!;
     private PasswordHasher<User> hasher = null!;
     private AuthService authService = null!;
+    private ILogger<AuthService> logger = null!;
 
     [SetUp]
     public void SetUp()
@@ -30,7 +32,8 @@ public class AuthServiceTests
         repo = new FakeUserRepository();
         tokens = new FakeTokenService();
         hasher = new PasswordHasher<User>();
-        authService = new AuthService(repo, hasher, tokens);
+        logger = NullLogger<AuthService>.Instance;
+        authService = new AuthService(repo, hasher, tokens, logger);
     }
 
     private static RegisterRequest RegisterRequestFor(
@@ -240,6 +243,71 @@ public class AuthServiceTests
         SeedUser(password: Password);
 
         Assert.ThrowsAsync<InvalidCredentialsException>(() => authService.LoginAsync(LoginRequestFor(password: "forkert-password")));
+    }
+    
+    [Test]
+    public void Login_InvalidCredentials_ReturnsSameErrorMessage()
+    {
+        SeedUser();
+
+        var wrongPasswordException =
+            Assert.ThrowsAsync<InvalidCredentialsException>(
+                () => authService.LoginAsync(
+                    LoginRequestFor(password: "wrong-password")));
+
+        var unknownEmailException =
+            Assert.ThrowsAsync<InvalidCredentialsException>(
+                () => authService.LoginAsync(
+                    LoginRequestFor(email: "unknown@example.com")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                wrongPasswordException!.Message,
+                Is.EqualTo(unknownEmailException!.Message));
+
+            Assert.That(
+                tokens.GenerateCalls,
+                Is.Zero);
+        });
+    }
+    
+    [Test]
+    public void Login_InvalidCredentials_DoesNotExposeCredentials()
+    {
+        SeedUser();
+
+        const string wrongPassword = "secret-wrong-password";
+
+        var exception =
+            Assert.ThrowsAsync<InvalidCredentialsException>(
+                () => authService.LoginAsync(
+                    LoginRequestFor(password: wrongPassword)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                exception!.Message,
+                Does.Not.Contain(Email));
+
+            Assert.That(
+                exception.Message,
+                Does.Not.Contain(wrongPassword));
+        });
+    }
+    
+    [Test]
+    public async Task Login_CorrectPassword_PreservesPasswordHash()
+    {
+        var user = SeedUser();
+
+        var originalHash = user.HashedPassword;
+
+        await authService.LoginAsync(LoginRequestFor());
+
+        Assert.That(
+            user.HashedPassword,
+            Is.EqualTo(originalHash));
     }
 
     [Test]

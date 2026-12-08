@@ -1,32 +1,34 @@
-.profile-menu-trigger {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--font-size-2xl);
-    color: var(--color-text);
-    cursor: pointer;
-    list-style: none;
+/* Fixed and fully transparent: the page (and any background image) continues underneath. */
+nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
     background-color: transparent;
+}
+
+/* The open mobile menu lies over the content, so it needs a solid background. */
+nav.menu-open {
+    background-color: var(--color-background);
+}
+
+nav > .page-container.flex-between {
+    height: var(--navbar-height);
+    padding-block: 0;
+}
+
+.avatar {
+    width: 40px;
+    height: 40px;
     border: 0;
-}
-
-.profile-menu-trigger::-webkit-details-marker {
-    display: none;
-}
-
-.profile-menu-trigger::marker {
-    content: "";
-}
-
-.profile-menu-trigger:hover {
-    color: var(--color-primary);
+    background: linear-gradient(90deg, var(--color-accent), var(--color-primary));
 }
 
 .nav-links ::deep .link {
     position: relative;
     display: inline-flex;
     align-items: center;
-    font-size: var(--font-size-lg);
     line-height: 1.5;
     padding-block: var(--spacing-sm);
 }

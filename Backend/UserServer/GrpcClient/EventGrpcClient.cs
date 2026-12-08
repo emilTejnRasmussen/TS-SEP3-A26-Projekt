@@ -39,9 +39,16 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
         throw new NotImplementedException();
     }
 
-    public async Task<List<EventOverviewResponse>> GetManyAsync()
+    public async Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)
     {
-        var response = await client.GetAllEventsAsync(new Proto.Empty());
+        var request = new Kin.Events.GetManyEventsRequest();
+
+        if (hostId.HasValue)
+        {
+            request.HostId = hostId.Value;
+        }
+
+        var response = await client.GetManyEventsAsync(request);
 
         return response.Events
             .Select(e => new EventOverviewResponse(

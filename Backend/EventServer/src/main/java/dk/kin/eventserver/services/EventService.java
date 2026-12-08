@@ -5,12 +5,14 @@ import dk.kin.eventserver.repositories.EventRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @Service
 public class EventService {
 
@@ -33,11 +35,18 @@ public class EventService {
             throw new IllegalArgumentException("Event date must be in the future");
         }
 
-        return eventRepository.save(event);
+        Event savedEvent = eventRepository.save(event);
+
+        log.info("Event created successfully. Event ID: {}", savedEvent.getId());
+
+        return savedEvent;
     }
 
-    public List<Event> getAllEvents()
-    {
-        return eventRepository.findAll();
+    public List<Event> getManyEvents(Long hostId) {
+        if (hostId == null) {
+            return eventRepository.findAll();
+        }
+
+        return eventRepository.findByHostIdsContaining(hostId);
     }
 }

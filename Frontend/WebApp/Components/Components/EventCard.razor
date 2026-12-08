@@ -1,0 +1,25 @@
+@using System.Globalization
+
+<a href="@($"/events/{Event.Id}")" class="link card surface-hover flex-column event-card @(IsPast ? "completed" : null)"
+   aria-label="@($"Se eventet {Event.Title}{(IsPast ? " (afsluttet)" : "")}")">
+    <div class="event-card-image" aria-hidden="true"></div>
+    <div class="card-body flex-column flex-1 gap-md">
+        <div><span class="badge @(IsPast ? "badge-neutral" : "badge-primary")">@(IsPast ? "Afsluttet" : "Kommende")</span></div>
+        <h3 class="event-card-title">@Event.Title</h3>
+        <p class="text-muted text-small event-card-description">@Event.ShortDescription</p>
+        <time class="text-muted text-small" datetime="@Event.DateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)">
+            @Event.DateTime.ToString("d. MMMM yyyy 'kl.' HH:mm", DanishCulture)
+        </time>
+        <span class="text-muted text-small"><i class="bi bi-geo-alt" aria-hidden="true"></i> @Event.Location</span>
+    </div>
+</a>
+
+@code {
+    private static readonly CultureInfo DanishCulture = CultureInfo.GetCultureInfo("da-DK");
+
+    [Parameter, EditorRequired]
+    public EventOverviewResponse Event { get; set; } = default!;
+
+    [Parameter]
+    public bool IsPast { get; set; }
+}

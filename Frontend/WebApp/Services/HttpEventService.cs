@@ -18,4 +18,12 @@ public class HttpEventService(HttpClient client) : IEventService
         await ApiException.ThrowIfFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<List<EventOverviewResponse>>() ?? [];
     }
+
+    public async Task<MyEventsResponse> GetMyEventsAsync()
+    {
+        using var response = await client.GetAsync(ApiEndpoints.MyEvents);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
+    }
 }

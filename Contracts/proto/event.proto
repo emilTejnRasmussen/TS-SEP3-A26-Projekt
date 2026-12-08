@@ -7,7 +7,7 @@ option java_package = "dk.kin.eventserver.grpc";
 
 service EventService {
   rpc CreateEvent (CreateEventRequest) returns (EventResponse);
-  rpc GetAllEvents (Empty) returns (EventListResponse);
+  rpc GetManyEvents (GetManyEventsRequest) returns (EventListResponse);
 }
 
 message CreateEventRequest {
@@ -43,4 +43,6 @@ message EventListResponse {
   repeated EventOverviewResponse events = 1;
 }
 
-message Empty {}
+message GetManyEventsRequest {
+  optional int64 host_id = 1;
+}

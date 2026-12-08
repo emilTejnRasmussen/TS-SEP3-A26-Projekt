@@ -171,7 +171,7 @@ END OF AI DESIGN INSTRUCTIONS
 
     /* Layout */
     --content-max-width: 1520px;
-    --navbar-height: 107px; /* measured: page-container padding 2 × 32px + nav content 43px */
+    --navbar-height: 83px; /* nav content 43px + 20px above and below */
 
     /* Effects */
     --transition-fast: 150ms ease;
@@ -861,7 +861,7 @@ textarea.form-control {
 
 @media (max-width: 768px) {
     :root {
-        --navbar-height: 88px; /* smaller page-container padding, no buttons */
+        --navbar-height: 72px; /* no buttons: nav content 40px + 16px above and below */
     }
 
     .page-container {

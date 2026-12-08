@@ -1,4 +1,4 @@
-/* Fixed and fully transparent: the page (and any background image) continues underneath. */
+/* Fixed and see-through: the page (and any background image) continues underneath. */
 nav {
     position: fixed;
     top: 0;
@@ -8,9 +8,39 @@ nav {
     background-color: transparent;
 }
 
+/* Blur layer behind the links: blurred and tinted at the top, fading to clear at the bottom,
+   so scrolled content never collides with the links. A mask on nav itself would fade the links too.
+   The layer reaches 40px below the bar so the fade has room to be soft, and the mask eases out
+   (many stops) instead of fading linearly, which would leave a visible edge. */
+nav::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -40px 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: color-mix(in srgb, var(--color-background) 60%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    --nav-fade: linear-gradient(to bottom,
+        black 0%,
+        black 50%,
+        rgb(0 0 0 / 0.85) 60%,
+        rgb(0 0 0 / 0.62) 70%,
+        rgb(0 0 0 / 0.38) 80%,
+        rgb(0 0 0 / 0.15) 90%,
+        rgb(0 0 0 / 0.04) 96%,
+        transparent 100%);
+    -webkit-mask-image: var(--nav-fade);
+    mask-image: var(--nav-fade);
+}
+
 /* The open mobile menu lies over the content, so it needs a solid background. */
 nav.menu-open {
     background-color: var(--color-background);
+}
+
+nav.menu-open::before {
+    display: none;
 }
 
 nav > .page-container.flex-between {

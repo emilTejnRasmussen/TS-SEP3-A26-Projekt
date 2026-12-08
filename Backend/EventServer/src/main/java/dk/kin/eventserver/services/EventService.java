@@ -52,6 +52,6 @@ public class EventService {
     }
 
     public Optional<Event> getEventById(Long eventId) {
-        return eventRepository.findById(eventId);
+        return eventRepository.findByIdWithHostIds(eventId);
     }
 }

@@ -81,13 +81,13 @@
             <p class="validation-message" role="alert">@actionError</p>
         }
 
-        <div class="grid grid-2 gap-xl">
+        <div class="grid grid-2-aside gap-xl">
 
             @* Venstre kolonne *@
             <main class="flex-column gap-xl">
 
                 @* Hovedinformation *@
-                <section class="surface card-body flex-column gap-md">
+                <section class="card-body flex-column gap-md">
 
                     <h1>@eventDetails.Title</h1>
 
@@ -95,81 +95,95 @@
                         @eventDetails.ShortDescription
                     </p>
 
-                    <div class="grid grid-2 gap-md">
+                    <div class="grid event-info-grid gap-md">
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-calendar-heart text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Hvornår
+                                </span>
 
-                        <div class="surface card-body flex-column gap-xs">
-                            <span class="text-muted text-small">
-                                <i class="bi bi-calendar-event" aria-hidden="true"></i>
-                                Hvornår
-                            </span>
+                                <strong>
+                                    @eventDetails.DateTime.ToString(
+                                        "d. MMMM yyyy",
+                                        DanishCulture)
+                                </strong>
 
-                            <strong>
-                                @eventDetails.DateTime.ToString(
-                                    "d. MMMM yyyy",
-                                    DanishCulture)
-                            </strong>
-
-                            <span class="text-muted text-small">
-                                Kl. @eventDetails.DateTime.ToString(
-                                    "HH:mm",
-                                    DanishCulture)
-                                –
-                                @eventDetails.DateTime.AddHours(6).ToString(
-                                    "HH:mm",
-                                    DanishCulture)
-                            </span>
+                                <span class="text-muted text-small">
+                                    Kl. @eventDetails.DateTime.ToString(
+                                        "HH:mm",
+                                        DanishCulture)
+                                    –
+                                    @eventDetails.DateTime.AddHours(6).ToString(
+                                        "HH:mm",
+                                        DanishCulture)
+                                </span>
+                            </div>
                         </div>
 
-                        <div class="surface card-body flex-column gap-xs">
-                            <span class="text-muted text-small">
-                                <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                                Hvor
-                            </span>
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-geo-alt text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Hvor
+                                </span>
 
-                            <strong>@eventDetails.Location</strong>
+                                <strong>@eventDetails.Location</strong>
+                            </div>
                         </div>
 
-                        <div class="surface card-body flex-column gap-xs">
-                            <span class="text-muted text-small">
-                                <i class="bi bi-people" aria-hidden="true"></i>
-                                Deltagere
-                            </span>
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-person-circle text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Vært
+                                </span>
 
-                            <strong>
-                                @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
-                            </strong>
-
-                            <span class="text-muted text-small">
-                                @eventDetails.AvailableSpots ledige pladser
-                            </span>
+                                @foreach (var host in eventDetails.Hosts)
+                                {
+                                    <strong>@host.Name</strong>
+                                }
+                            </div>
                         </div>
 
-                        <div class="surface card-body flex-column gap-xs">
-                            <span class="text-muted text-small">
-                                <i class="bi bi-person-badge" aria-hidden="true"></i>
-                                Vært
-                            </span>
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-people text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    <i class="bi bi-people" aria-hidden="true"></i>
+                                    Deltagere
+                                </span>
 
-                            @foreach (var host in eventDetails.Hosts)
-                            {
-                                <strong>@host.Name</strong>
-                            }
+                                <strong>
+                                    @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
+                                </strong>
+
+                                <span class="text-muted text-small">
+                                    @eventDetails.AvailableSpots ledige pladser
+                                </span>
+                            </div>
                         </div>
 
                     </div>
                 </section>
 
                 @* Beskrivelse *@
-                <section class="surface card-body flex-column gap-md">
+                <section class="card-body flex-column gap-md">
                     <h2>Om eventet</h2>
                     <p>@eventDetails.LongDescription</p>
                 </section>
 
                 @* Værter *@
-                <section class="surface card-body flex-column gap-md">
-                    <h2>Vært</h2>
-
-                    @foreach (var host in eventDetails.Hosts)
+                <section class="surface card-body flex-column gap-md card-body-margin">
+                                        @foreach (var host in eventDetails.Hosts)
                     {
                         <div class="flex align-center gap-md">
 
@@ -389,8 +403,8 @@
                 @* Sikkerhedsinformation *@
                 <section class="surface card-body flex-column gap-md">
 
-                    <div class="flex align-center gap-sm">
-                        <i class="bi bi-shield-check text-primary"
+                    <div class="grid grid-2-icon">
+                        <i class="bi bi-shield-check text-primary icon-lg"
                            aria-hidden="true"></i>
 
                         <h2>Trygt at mødes</h2>

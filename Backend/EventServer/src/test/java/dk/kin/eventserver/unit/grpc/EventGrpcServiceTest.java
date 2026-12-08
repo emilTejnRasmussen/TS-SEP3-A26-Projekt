@@ -18,6 +18,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -39,6 +42,12 @@ class EventGrpcServiceTest {
 
     @Mock
     private StreamObserver<EventListResponse> listObserver;
+
+    @Mock
+    private StreamObserver<BrowseEventsResponse> browseObserver;
+
+    @Captor
+    private ArgumentCaptor<BrowseEventsResponse> browseResponseCaptor;
 
     @InjectMocks
     private EventGrpcService grpcService;
@@ -248,6 +257,220 @@ class EventGrpcServiceTest {
                         createObserver,
                         Status.Code.INTERNAL);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("browseEvents")
+    class BrowseEvents {
+
+        private BrowseEventsRequest request;
+
+        @BeforeEach
+        void setUp() {
+            request = BrowseEventsRequest.newBuilder()
+                    .setPage(0)
+                    .setSize(20)
+                    .build();
+        }
+
+        @Test
+        void passesAbsentFiltersAsNull() {
+            when(eventService.browseEvents(
+                    0, 20, null, null, null))
+                    .thenReturn(Page.empty());
+
+            grpcService.browseEvents(request, browseObserver);
+
+            verify(eventService).browseEvents(
+                    0, 20, null, null, null);
+        }
+
+        @Test
+        void passesOptionalFiltersToService() {
+            LocalDateTime startsAfter =
+                    LocalDateTime.of(2030, 1, 1, 17, 0);
+
+            LocalDateTime startsBefore =
+                    LocalDateTime.of(2030, 1, 2, 0, 0);
+
+            request = request.toBuilder()
+                    .setMaxParticipants(10)
+                    .setStartsAfter(startsAfter.toString())
+                    .setStartsBefore(startsBefore.toString())
+                    .build();
+
+            when(eventService.browseEvents(
+                    0, 20, 10, startsAfter, startsBefore))
+                    .thenReturn(Page.empty());
+
+            grpcService.browseEvents(request, browseObserver);
+
+            verify(eventService).browseEvents(
+                    0, 20, 10, startsAfter, startsBefore);
+        }
+
+        @Test
+        void mapsEventsAndPaginationMetadata() {
+            Event event = createEvent(1L);
+
+            Page<Event> events = new PageImpl<>(
+                    List.of(event),
+                    PageRequest.of(0, 1),
+                    5
+            );
+
+            request = request.toBuilder()
+                    .setSize(1)
+                    .build();
+
+            when(eventService.browseEvents(
+                    0, 1, null, null, null))
+                    .thenReturn(events);
+
+            grpcService.browseEvents(request, browseObserver);
+
+            verify(browseObserver)
+                    .onNext(browseResponseCaptor.capture());
+
+            BrowseEventsResponse response =
+                    browseResponseCaptor.getValue();
+
+            EventBrowseItem item = response.getEvents(0);
+
+            assertAll(
+                    () -> assertThat(response.getEventsCount())
+                            .isEqualTo(1),
+
+                    () -> assertThat(item.getId())
+                            .isEqualTo(event.getId()),
+
+                    () -> assertThat(item.getTitle())
+                            .isEqualTo(event.getTitle()),
+
+                    () -> assertThat(item.getShortDescription())
+                            .isEqualTo(event.getShortDescription()),
+
+                    () -> assertThat(item.getDateTime())
+                            .isEqualTo(event.getDateTime().toString()),
+
+                    () -> assertThat(item.getHostIdsList())
+                            .containsExactlyInAnyOrder(1L, 2L),
+
+                    () -> assertThat(response.getPage())
+                            .isZero(),
+
+                    () -> assertThat(response.getSize())
+                            .isEqualTo(1),
+
+                    () -> assertThat(response.getTotalElements())
+                            .isEqualTo(5),
+
+                    () -> assertThat(response.getTotalPages())
+                            .isEqualTo(5),
+
+                    () -> verify(browseObserver).onCompleted(),
+
+                    () -> verify(browseObserver, never())
+                            .onError(any())
+            );
+        }
+
+        @Test
+        void returnsEmptyResponse() {
+            when(eventService.browseEvents(
+                    0, 20, null, null, null))
+                    .thenReturn(
+                            Page.empty(PageRequest.of(0, 20)));
+
+            grpcService.browseEvents(request, browseObserver);
+
+            verify(browseObserver)
+                    .onNext(browseResponseCaptor.capture());
+
+            BrowseEventsResponse response =
+                    browseResponseCaptor.getValue();
+
+            assertAll(
+                    () -> assertThat(response.getEventsList())
+                            .isEmpty(),
+
+                    () -> assertThat(response.getTotalElements())
+                            .isZero(),
+
+                    () -> assertThat(response.getTotalPages())
+                            .isZero(),
+
+                    () -> verify(browseObserver).onCompleted()
+            );
+        }
+
+        @Test
+        void rejectsNegativePage() {
+            assertInvalidRequest(
+                    request.toBuilder().setPage(-1).build());
+        }
+
+        @Test
+        void rejectsZeroPageSize() {
+            assertInvalidRequest(
+                    request.toBuilder().setSize(0).build());
+        }
+
+        @Test
+        void rejectsExcessivePageSize() {
+            assertInvalidRequest(
+                    request.toBuilder().setSize(101).build());
+        }
+
+        @Test
+        void rejectsInvalidMaxParticipants() {
+            assertInvalidRequest(
+                    request.toBuilder()
+                            .setMaxParticipants(0)
+                            .build());
+        }
+
+        @Test
+        void rejectsInvalidDateFormat() {
+            assertInvalidRequest(
+                    request.toBuilder()
+                            .setStartsAfter("invalid")
+                            .build());
+        }
+
+        @Test
+        void rejectsInvalidDateRange() {
+            assertInvalidRequest(
+                    request.toBuilder()
+                            .setStartsAfter("2030-01-02T00:00:00")
+                            .setStartsBefore("2030-01-01T17:00:00")
+                            .build());
+        }
+
+        @Test
+        void mapsUnexpectedExceptionToInternal() {
+            when(eventService.browseEvents(
+                    0, 20, null, null, null))
+                    .thenThrow(
+                            new RuntimeException("Database failure"));
+
+            grpcService.browseEvents(request, browseObserver);
+
+            assertError(browseObserver, Status.Code.INTERNAL);
+        }
+
+        private void assertInvalidRequest(
+                BrowseEventsRequest invalidRequest) {
+
+            grpcService.browseEvents(
+                    invalidRequest, browseObserver);
+
+            assertError(
+                    browseObserver,
+                    Status.Code.INVALID_ARGUMENT);
+
+            verifyNoInteractions(eventService);
         }
     }
 

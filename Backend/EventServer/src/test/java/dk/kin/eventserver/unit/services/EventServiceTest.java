@@ -15,6 +15,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -274,6 +280,97 @@ class EventServiceTest {
                                 .findByHostIdsContaining(HOST_ID)
                 );
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("browseEvents")
+    class BrowseEvents {
+
+        @Test
+        void passesCorrectPaginationAndSortingToRepository() {
+            when(eventRepository.findAll(
+                    any(Specification.class),
+                    any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            eventService.browseEvents(
+                    1, 10, null, null, null);
+
+            ArgumentCaptor<Pageable> pageableCaptor =
+                    ArgumentCaptor.forClass(Pageable.class);
+
+            verify(eventRepository).findAll(
+                    any(Specification.class),
+                    pageableCaptor.capture()
+            );
+
+            Pageable pageable = pageableCaptor.getValue();
+
+            assertAll(
+                    () -> assertThat(pageable.getPageNumber())
+                            .isEqualTo(1),
+
+                    () -> assertThat(pageable.getPageSize())
+                            .isEqualTo(10),
+
+                    () -> assertThat(pageable.getSort())
+                            .isEqualTo(
+                                    Sort.by("dateTime").ascending()
+                                            .and(Sort.by("id").ascending())
+                            )
+            );
+        }
+
+        @Test
+        void initializesHostsBeforeReturningEvents() {
+            Event first = spy(createValidEvent());
+            Event second = spy(createValidEvent());
+
+            Page<Event> events = new PageImpl<>(
+                    List.of(first, second));
+
+            when(eventRepository.findAll(
+                    any(Specification.class),
+                    any(Pageable.class)))
+                    .thenReturn(events);
+
+            Page<Event> result = eventService.browseEvents(
+                    0, 20, null, null, null);
+
+            assertThat(result).isSameAs(events);
+
+            verify(first).initializeHostIds();
+            verify(second).initializeHostIds();
+        }
+
+        @Test
+        void returnsEmptyPageWhenNoEventsMatch() {
+            when(eventRepository.findAll(
+                    any(Specification.class),
+                    any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            Page<Event> result = eventService.browseEvents(
+                    0, 20, null, null, null);
+
+            assertThat(result.getContent()).isEmpty();
+        }
+
+        @Test
+        void propagatesRepositoryFailure() {
+            RuntimeException failure =
+                    new RuntimeException("Database failure");
+
+            when(eventRepository.findAll(
+                    any(Specification.class),
+                    any(Pageable.class)))
+                    .thenThrow(failure);
+
+            assertThatThrownBy(() ->
+                    eventService.browseEvents(
+                            0, 20, null, null, null))
+                    .isSameAs(failure);
         }
     }
 

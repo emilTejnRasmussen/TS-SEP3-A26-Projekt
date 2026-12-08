@@ -34,22 +34,30 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
         return eventClient.GetManyAsync(hostId);
     }
     
-    public async Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request)
+    public async Task<EventBrowseResponse> BrowseEventsAsync(
+        EventBrowseRequest request)
     {
         var response = await eventClient.BrowseEventsAsync(request);
+
+        var hostIds = response.Events
+            .SelectMany(e => e.HostIds)
+            .Distinct()
+            .ToList();
+
+        var users = await userRepository.GetManyByIdsAsync(hostIds);
+
+        var hostsById = users.ToDictionary(
+            u => u.Id,
+            u => new HostResponse(u.Id, u.Name));
 
         var events = new List<EventBrowseItem>();
 
         foreach (var e in response.Events)
         {
-            var hosts = new List<HostResponse>();
-
-            foreach (var hostId in e.HostIds)
-            {
-                var user = await userRepository.GetSingleByIdAsync(hostId);
-
-                hosts.Add(new HostResponse(user.Id, user.Name));
-            }
+            var hosts = e.HostIds
+                .Where(hostsById.ContainsKey)
+                .Select(id => hostsById[id])
+                .ToList();
 
             events.Add(new EventBrowseItem(
                 e.Id,

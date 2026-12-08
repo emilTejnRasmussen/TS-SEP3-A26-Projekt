@@ -57,4 +57,12 @@ public class UserRepository(AppDbContext context) : IUserRepository
         return await context.Users
             .AnyAsync(u => u.Email == email);
     }
+
+    public async Task<List<User>> GetManyByIdsAsync(IEnumerable<long> ids)
+    {
+        return await context.Users
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .ToListAsync();
+    }
 }

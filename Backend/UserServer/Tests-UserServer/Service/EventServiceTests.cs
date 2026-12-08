@@ -1,7 +1,9 @@
-
 using DTO.Event;
 using Service;
 using Tests_UserServer.Fakes;
+using Entities;
+using Grpc.Core;
+using Proto = Kin.Events;
 
 namespace Tests_UserServer.Service;
 
@@ -168,11 +170,245 @@ public class EventServiceTests
                 eventClient.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(
-                        async () =>
-                            await eventService.GetManyAsync());
+                    Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                        await eventService.GetManyAsync());
 
                 Assert.That(exception, Is.SameAs(failure));
+            }
+        }
+
+        [TestFixture]
+        public class BrowseEventsAsync
+        {
+            private FakeEventGrpcClient eventClient = null!;
+            private FakeUserRepository userRepository = null!;
+            private EventService eventService = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                eventClient = new FakeEventGrpcClient();
+                userRepository = new FakeUserRepository();
+
+                eventService = new EventService(
+                    eventClient,
+                    userRepository);
+            }
+
+            [Test]
+            public async Task PassesRequestToGrpcClient()
+            {
+                var request = new EventBrowseRequest
+                {
+                    Page = 1,
+                    Size = 10,
+                    MaxParticipants = 5
+                };
+
+                await eventService.BrowseEventsAsync(request);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        eventClient.LastBrowseRequest,
+                        Is.SameAs(request));
+
+                    Assert.That(
+                        eventClient.BrowseCalls,
+                        Is.EqualTo(1));
+                });
+            }
+
+            [Test]
+            public async Task EnrichesEventsWithHostNames()
+            {
+                var firstHost = userRepository.Seed(
+                    new User("Emil", "emil@example.com"));
+
+                var secondHost = userRepository.Seed(
+                    new User("Mads", "mads@example.com"));
+
+                var grpcEvent = CreateEvent(
+                    1, firstHost.Id, secondHost.Id);
+
+                eventClient.BrowseResponse.Events.Add(grpcEvent);
+
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                var item = result.Events.Single();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(item.Id, Is.EqualTo(1));
+                    Assert.That(item.Title, Is.EqualTo(grpcEvent.Title));
+
+                    Assert.That(item.Hosts,
+                        Is.EquivalentTo(new[]
+                        {
+                            new HostResponse(firstHost.Id, firstHost.Name),
+                            new HostResponse(secondHost.Id, secondHost.Name)
+                        }));
+
+                    Assert.That(item.DateTime,
+                        Is.EqualTo(new DateTime(2030, 1, 1, 18, 0, 0)));
+                });
+            }
+
+            [Test]
+            public async Task RetrievesDistinctHostsInOneRepositoryCall()
+            {
+                var firstHost = userRepository.Seed(
+                    new User("Emil", "emil@example.com"));
+
+                var secondHost = userRepository.Seed(
+                    new User("Mads", "mads@example.com"));
+
+                eventClient.BrowseResponse.Events.Add(
+                    CreateEvent(1, firstHost.Id));
+
+                eventClient.BrowseResponse.Events.Add(
+                    CreateEvent(2, firstHost.Id, secondHost.Id));
+
+                await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        userRepository.GetManyByIdsCalls,
+                        Is.EqualTo(1));
+
+                    Assert.That(
+                        userRepository.LastRequestedIds,
+                        Is.EquivalentTo(new[]
+                        {
+                            firstHost.Id,
+                            secondHost.Id
+                        }));
+                });
+            }
+
+            [Test]
+            public async Task MapsPaginationMetadata()
+            {
+                eventClient.BrowseResponse.Page = 1;
+                eventClient.BrowseResponse.Size = 4;
+                eventClient.BrowseResponse.TotalElements = 12;
+                eventClient.BrowseResponse.TotalPages = 3;
+
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(result.Page, Is.EqualTo(1));
+                    Assert.That(result.Size, Is.EqualTo(4));
+                    Assert.That(result.TotalElements, Is.EqualTo(12));
+                    Assert.That(result.TotalPages, Is.EqualTo(3));
+                    Assert.That(result.HasNext, Is.True);
+                });
+            }
+
+            [Test]
+            public async Task ReturnsEmptyListWhenNoEventsExist()
+            {
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.That(result.Events, Is.Empty);
+            }
+
+            [Test]
+            public async Task MapsOptionalPrimaryHostId()
+            {
+                var host = userRepository.Seed(
+                    new User("Emil", "emil@example.com"));
+
+                var grpcEvent = CreateEvent(1, host.Id);
+                grpcEvent.PrimaryHostId = host.Id;
+
+                eventClient.BrowseResponse.Events.Add(grpcEvent);
+
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.That(
+                    result.Events.Single().PrimaryHostId,
+                    Is.EqualTo(host.Id));
+            }
+
+            [Test]
+            public async Task ReturnsNullWhenPrimaryHostIdIsAbsent()
+            {
+                eventClient.BrowseResponse.Events.Add(CreateEvent(1));
+
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.That(
+                    result.Events.Single().PrimaryHostId,
+                    Is.Null);
+            }
+
+            [TestCase(0, true)]
+            [TestCase(1, false)]
+            [TestCase(10, false)]
+            public async Task MapsAvailableSpots(
+                int availableSpots,
+                bool isFullyBooked)
+            {
+                var grpcEvent = CreateEvent(1);
+                grpcEvent.AvailableSpots = availableSpots;
+
+                eventClient.BrowseResponse.Events.Add(grpcEvent);
+
+                var result = await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                var item = result.Events.Single();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(item.AvailableSpots,
+                        Is.EqualTo(availableSpots));
+
+                    Assert.That(item.IsFullyBooked,
+                        Is.EqualTo(isFullyBooked));
+                });
+            }
+
+            [Test]
+            public void PropagatesGrpcFailure()
+            {
+                var failure = new RpcException(
+                    new Status(StatusCode.Unavailable, "Unavailable"));
+
+                eventClient.Failure = failure;
+
+                var exception = Assert.ThrowsAsync<RpcException>(async () => await eventService.BrowseEventsAsync(
+                    new EventBrowseRequest()));
+
+                Assert.That(exception, Is.SameAs(failure));
+            }
+
+            private static Proto.EventBrowseItem CreateEvent(
+                long id,
+                params long[] hostIds)
+            {
+                var item = new Proto.EventBrowseItem
+                {
+                    Id = id,
+                    Title = $"Event {id}",
+                    ShortDescription = "Short description",
+                    Location = "Aarhus",
+                    DateTime = "2030-01-01T18:00:00",
+                    AvailableSpots = 5
+                };
+
+                item.HostIds.AddRange(hostIds);
+
+                return item;
             }
         }
     }

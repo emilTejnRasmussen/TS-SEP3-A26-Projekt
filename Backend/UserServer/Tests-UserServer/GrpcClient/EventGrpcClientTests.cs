@@ -1,8 +1,8 @@
-
 using Grpc.Core;
 using GrpcClient;
 using Tests_UserServer.Fakes;
 using Proto = Kin.Events;
+using DTO.Event;
 
 namespace Tests_UserServer.GrpcClient;
 
@@ -220,8 +220,7 @@ public class EventGrpcClientTests
 
                 grpcClient.Response.Events.Add(invalidEvent);
 
-                Assert.ThrowsAsync<FormatException>(
-                    async () => await eventClient.GetManyAsync());
+                Assert.ThrowsAsync<FormatException>(async () => await eventClient.GetManyAsync());
             }
         }
 
@@ -238,8 +237,7 @@ public class EventGrpcClientTests
 
                 grpcClient.Failure = failure;
 
-                var exception = Assert.ThrowsAsync<RpcException>(
-                    async () => await eventClient.GetManyAsync());
+                var exception = Assert.ThrowsAsync<RpcException>(async () => await eventClient.GetManyAsync());
 
                 Assert.Multiple(() =>
                 {
@@ -249,6 +247,122 @@ public class EventGrpcClientTests
                         exception?.StatusCode,
                         Is.EqualTo(statusCode));
                 });
+            }
+        }
+
+        [TestFixture]
+        public class BrowseEventsAsync
+        {
+            private FakeEventServiceClient grpcClient = null!;
+            private EventGrpcClient eventClient = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                grpcClient = new FakeEventServiceClient();
+                eventClient = new EventGrpcClient(grpcClient);
+            }
+
+            [Test]
+            public async Task MapsPagination()
+            {
+                await eventClient.BrowseEventsAsync(
+                    new EventBrowseRequest
+                    {
+                        Page = 2,
+                        Size = 10
+                    });
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        grpcClient.LastBrowseRequest!.Page,
+                        Is.EqualTo(2));
+
+                    Assert.That(
+                        grpcClient.LastBrowseRequest.Size,
+                        Is.EqualTo(10));
+
+                    Assert.That(
+                        grpcClient.BrowseCalls,
+                        Is.EqualTo(1));
+                });
+            }
+
+            [Test]
+            public async Task DoesNotSetAbsentFilters()
+            {
+                await eventClient.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                var request = grpcClient.LastBrowseRequest!;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(request.HasMaxParticipants, Is.False);
+                    Assert.That(request.HasStartsAfter, Is.False);
+                    Assert.That(request.HasStartsBefore, Is.False);
+                });
+            }
+
+            [Test]
+            public async Task MapsOptionalFilters()
+            {
+                await eventClient.BrowseEventsAsync(
+                    new EventBrowseRequest
+                    {
+                        MaxParticipants = 10,
+                        StartsAfter = new DateTime(2030, 1, 1, 17, 0, 0),
+                        StartsBefore = new DateTime(2030, 1, 2, 0, 0, 0)
+                    });
+
+                var request = grpcClient.LastBrowseRequest!;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(request.HasMaxParticipants, Is.True);
+                    Assert.That(request.MaxParticipants, Is.EqualTo(10));
+
+                    Assert.That(request.HasStartsAfter, Is.True);
+                    Assert.That(request.StartsAfter,
+                        Is.EqualTo("2030-01-01T17:00:00"));
+
+                    Assert.That(request.HasStartsBefore, Is.True);
+                    Assert.That(request.StartsBefore,
+                        Is.EqualTo("2030-01-02T00:00:00"));
+                });
+            }
+
+            [Test]
+            public async Task ReturnsGrpcResponse()
+            {
+                grpcClient.BrowseResponse = new Proto.BrowseEventsResponse
+                {
+                    Page = 0,
+                    Size = 20,
+                    TotalElements = 0,
+                    TotalPages = 0
+                };
+
+                var response = await eventClient.BrowseEventsAsync(
+                    new EventBrowseRequest());
+
+                Assert.That(response,
+                    Is.SameAs(grpcClient.BrowseResponse));
+            }
+
+            [Test]
+            public void PropagatesGrpcFailure()
+            {
+                var failure = new RpcException(
+                    new Status(StatusCode.Unavailable, "Unavailable"));
+
+                grpcClient.Failure = failure;
+
+                var exception = Assert.ThrowsAsync<RpcException>(async () => await eventClient.BrowseEventsAsync(
+                    new EventBrowseRequest()));
+
+                Assert.That(exception, Is.SameAs(failure));
             }
         }
     }

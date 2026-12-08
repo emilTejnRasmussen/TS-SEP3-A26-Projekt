@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -47,6 +48,7 @@ public class Event {
 
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
+    @BatchSize(size = 32)
     @ElementCollection
     @NotNull
     @Size(min = 1)

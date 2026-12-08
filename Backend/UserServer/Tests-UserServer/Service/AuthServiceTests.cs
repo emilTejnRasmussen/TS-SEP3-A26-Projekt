@@ -7,6 +7,7 @@ using Service;
 using Services.Exceptions;
 using Tests_UserServer.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
+using Repository.Exceptions;
 
 namespace Tests_UserServer.Service;
 

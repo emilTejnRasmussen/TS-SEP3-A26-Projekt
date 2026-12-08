@@ -4,8 +4,6 @@
 @inject NavigationManager Navigation
 @inject ILogger<Login> Logger
 
-
-
 <PageTitle>Log ind</PageTitle>
 
 <section class="login-page hero-page flex-center" lang="da" aria-labelledby="login-heading">
@@ -36,9 +34,12 @@
                         <ValidationMessage For="() => request.Password" />
                     </div>
 
-    <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Log ind</button>
-    <a class="btn btn-link" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">Opret bruger</a>
-</EditForm>
+                    @if (error is not null)
+                    {
+                        <div class="validation-message" role="alert">
+                            @error
+                        </div>
+                    }
 
                     <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
                         <span role="status">@(isSubmitting ? "Logger ind..." : "Log ind")</span>
@@ -47,17 +48,19 @@
             </EditForm>
 
             <p class="login-registration text-muted text-small text-center">
-                Har du ikke en konto? <a class="link link-primary" href="/register">Opret bruger</a>
+                Har du ikke en konto?
+                <a class="link link-primary" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">
+                    Opret bruger
+                </a>
             </p>
         </div>
     </div>
 </section>
 
 @code {
-    
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
-    
+
     private LoginRequest request = new();
     private string? error;
     private bool isSubmitting;
@@ -68,6 +71,7 @@
 
         isSubmitting = true;
         error = null;
+
         try
         {
             await AuthService.LoginAsync(request);

@@ -37,7 +37,6 @@ public class AuthService(
             throw new EmailAlreadyExistsException(e);
         }
         
-        var createdUser = await userRepo.AddAsync(user);
         logger.LogInformation("User {UserId} registered", createdUser.Id);
 
         var token = tokenService.GenerateToken(createdUser);

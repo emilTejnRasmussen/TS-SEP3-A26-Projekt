@@ -15,7 +15,15 @@ public class UserRepository(AppDbContext context) : IUserRepository
         }
         
         context.Users.Add(entity);
-        await context.SaveChangesAsync();
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException e)
+        {
+            throw new DuplicateEmailException(entity.Email, e);
+        }
 
         return entity;
     }

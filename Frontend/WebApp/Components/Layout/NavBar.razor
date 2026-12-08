@@ -1,5 +1,6 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 
@@ -50,13 +51,19 @@
         </div>
 
         <!-- right side/avatar -->
+        
+        <!-- Right side/avatar -->
         <div class="flex align-center gap-lg hide-mobile">
             <AuthorizeView>
                 <Authorized>
-                    <NavLink href="/events/create" class="btn btn-primary">Opret event</NavLink>
+                    <NavLink href="/events/create"
+                             class="btn btn-primary">
+                        Opret event
+                    </NavLink>
 
                     <div class="relative">
                         <button class="avatar rounded-full"
+                                type="button"
                                 aria-label="Brugermenu"
                                 aria-expanded="@_profileOpen"
                                 @onclick="ToggleProfile">
@@ -65,18 +72,28 @@
                         @if (_profileOpen)
                         {
                             <div class="dropdown-panel surface shadow">
-                                <button class="btn btn-secondary w-full" type="button" @onclick="LogoutAsync">Log ud</button>
+                                <button class="btn btn-secondary w-full"
+                                        type="button"
+                                        @onclick="LogoutAsync">
+                                    Log ud
+                                </button>
                             </div>
                         }
                     </div>
                 </Authorized>
 
                 <NotAuthorized>
-                    <NavLink href="/register" class="link">Opret konto</NavLink>
-                    <NavLink href="/login" class="btn btn-primary">Login</NavLink>
+                    <NavLink href="@RegistrationUrl" class="link">
+                        Opret konto
+                    </NavLink>
+
+                    <NavLink href="/login" class="btn btn-primary">
+                        Login
+                    </NavLink>
                 </NotAuthorized>
             </AuthorizeView>
         </div>
+
 
         <!-- Mobile menu -->
         <button class="btn btn-ghost show-mobile"
@@ -135,7 +152,7 @@
                 <NotAuthorized>
                     <div class="flex flex-column gap-md">
 
-                        <NavLink href="/register"
+                        <NavLink href="@RegistrationUrl"
                                  class="link"
                                  @onclick="CloseMenu">
                             Opret konto
@@ -183,4 +200,25 @@
     {
         _profileOpen = !_profileOpen;
     }
+
+    private string RegistrationUrl
+    {
+        get
+        {
+            var currentPage = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+
+            var destination = currentPage.Split('?', '#')[0]
+                switch
+                {
+                    "/login" or "/register" => ReturnUrl,
+                    _ => currentPage
+                };
+            
+            return AuthNavigationHelper.GetRegisterUrl(destination);
+        }
+    }
+    
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+    
 }

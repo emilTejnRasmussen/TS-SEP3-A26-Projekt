@@ -1,8 +1,10 @@
 @page "/login"
-@using System.Net
+@using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 @inject ILogger<Login> Logger
+
+
 
 <PageTitle>Log ind</PageTitle>
 
@@ -34,10 +36,9 @@
                         <ValidationMessage For="() => request.Password" />
                     </div>
 
-                    @if (error is not null)
-                    {
-                        <div class="validation-message" role="alert">@error</div>
-                    }
+    <button class="btn btn-primary" type="submit" disabled="@isSubmitting">Log ind</button>
+    <a class="btn btn-link" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">Opret bruger</a>
+</EditForm>
 
                     <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
                         <span role="status">@(isSubmitting ? "Logger ind..." : "Log ind")</span>
@@ -53,7 +54,11 @@
 </section>
 
 @code {
-    private readonly LoginRequest request = new();
+    
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+    
+    private LoginRequest request = new();
     private string? error;
     private bool isSubmitting;
 
@@ -66,25 +71,7 @@
         try
         {
             await AuthService.LoginAsync(request);
-            Navigation.NavigateTo("/events");
-        }
-        catch (ApiException e)
-        {
-            error = e.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Forkert email eller adgangskode.",
-                HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout
-                    => "Serveren er ikke tilgængelig lige nu. Prøv igen om lidt.",
-                _ => "Du kunne ikke logges ind lige nu. Prøv igen om lidt."
-            };
-        }
-        catch (HttpRequestException)
-        {
-            error = "Serveren er ikke tilgængelig lige nu. Prøv igen om lidt.";
-        }
-        catch (TaskCanceledException)
-        {
-            error = "Serveren svarede ikke i tide. Prøv igen om lidt.";
+            Navigation.NavigateTo(AuthNavigationHelper.GetSafeReturnUrl(ReturnUrl));
         }
         catch (Exception e)
         {

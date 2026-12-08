@@ -3,6 +3,7 @@ using System.Text.Json;
 
 namespace WebApp.Services;
 
+// StatusCode lets pages translate known errors (e.g. 409) into their own user-friendly text.
 public class ApiException(string message, HttpStatusCode? statusCode = null) : Exception(message)
 {
     public HttpStatusCode? StatusCode { get; } = statusCode;
@@ -14,7 +15,8 @@ public class ApiException(string message, HttpStatusCode? statusCode = null) : E
         var body = await response.Content.ReadAsStringAsync();
         throw new ApiException(ExtractMessage(body) ??
             $"Backend svarede {(int)response.StatusCode} {response.ReasonPhrase}" +
-            (string.IsNullOrWhiteSpace(body) ? "" : $": {body}"), response.StatusCode);
+            (string.IsNullOrWhiteSpace(body) ? "" : $": {body}"),
+            response.StatusCode);
     }
 
     // Backendens GlobalExceptionHandler svarer med { "error": "..." }.

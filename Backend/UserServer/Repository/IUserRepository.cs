@@ -13,4 +13,6 @@ public interface IUserRepository
     Task<User> GetByEmailAsync(string email);
 
     Task<bool> EmailAlreadyExistsAsync(string email);
+    
+    Task<List<User>> GetManyByIdsAsync(IEnumerable<long> ids);
 }

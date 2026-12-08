@@ -1,4 +1,3 @@
-
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -215,8 +214,7 @@ public class EventsControllerTests
                 eventService.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(
-                        async () => await controller.GetMany());
+                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMany());
 
                 Assert.That(exception, Is.SameAs(failure));
             }
@@ -450,8 +448,7 @@ public class EventsControllerTests
                 eventService.Failure = failure;
 
                 var exception =
-                    Assert.ThrowsAsync<InvalidOperationException>(
-                        async () => await controller.GetMyEvents());
+                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.GetMyEvents());
 
                 Assert.That(exception, Is.SameAs(failure));
             }
@@ -466,8 +463,7 @@ public class EventsControllerTests
             {
                 AuthenticateUser(userId);
 
-                Assert.ThrowsAsync<UnauthorizedAccessException>(
-                    async () => await controller.GetMyEvents());
+                Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await controller.GetMyEvents());
 
                 Assert.Multiple(() =>
                 {
@@ -479,6 +475,115 @@ public class EventsControllerTests
                         eventService.GetManyCalls,
                         Is.Zero);
                 });
+            }
+        }
+
+        [TestFixture]
+        public class BrowseEvents
+        {
+            private FakeEventService eventService = null!;
+            private EventsController controller = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                eventService = new FakeEventService();
+                controller = new EventsController(eventService);
+            }
+
+            [Test]
+            public async Task PassesRequestToService()
+            {
+                var request = new EventBrowseRequest
+                {
+                    Page = 1,
+                    Size = 4,
+                    MaxParticipants = 10
+                };
+
+                await controller.BrowseEvents(request);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        eventService.LastBrowseRequest,
+                        Is.SameAs(request));
+
+                    Assert.That(
+                        eventService.BrowseCalls,
+                        Is.EqualTo(1));
+                });
+            }
+
+            [Test]
+            public async Task ReturnsOkWithResponse()
+            {
+                eventService.BrowseResponse = new EventBrowseResponse(
+                    [
+                        new EventBrowseItem(
+                            1,
+                            "Test event",
+                            "Short description",
+                            new DateTime(2030, 1, 1, 18, 0, 0),
+                            "Aarhus",
+                            [new HostResponse(1, "Emil")],
+                            5,
+                            1
+                        )
+                    ],
+                    0, 20, 1, 1
+                );
+
+                var result = await controller.BrowseEvents(
+                    new EventBrowseRequest());
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(response.Value,
+                        Is.SameAs(eventService.BrowseResponse));
+                });
+            }
+
+            [Test]
+            public async Task ReturnsOkWithEmptyEvents()
+            {
+                var result = await controller.BrowseEvents(
+                    new EventBrowseRequest());
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+                var body = (EventBrowseResponse)response.Value!;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(body.Events, Is.Empty);
+                });
+            }
+
+            [Test]
+            public void PropagatesServiceFailure()
+            {
+                var failure = new InvalidOperationException(
+                    "Event service failure");
+
+                eventService.Failure = failure;
+
+                var exception =
+                    Assert.ThrowsAsync<InvalidOperationException>(async () => await controller.BrowseEvents(
+                        new EventBrowseRequest()));
+
+                Assert.That(exception, Is.SameAs(failure));
             }
         }
     }

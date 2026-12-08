@@ -18,14 +18,25 @@ public class AuthService(
 { 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
-        await EnsureEmailDoesNotExistAsync(request.Email);
+        var email = NormalizeEmail(request.Email);
 
-        var user = new User(request.Name, request.Email);
+        await EnsureEmailDoesNotExistAsync(email);
+
+        var user = new User(request.Name, email);
 
         user.HashedPassword = passwordHasher.HashPassword(user, request.Password);
         user.Location = request.Location;
 
-        var createdUser = await userRepo.AddAsync(user);
+        User createdUser;
+        try
+        {
+            createdUser = await userRepo.AddAsync(user);
+        }
+        catch (DuplicateEmailException e)
+        {
+            throw new EmailAlreadyExistsException(e);
+        }
+        
         logger.LogInformation("User {UserId} registered", createdUser.Id);
 
         var token = tokenService.GenerateToken(createdUser);
@@ -38,7 +49,7 @@ public class AuthService(
         User user;
         try
         {
-            user = await userRepo.GetByEmailAsync(request.Email);
+            user = await userRepo.GetByEmailAsync(NormalizeEmail(request.Email));
         }
         catch (UserNotFoundException)
         {
@@ -66,14 +77,17 @@ public class AuthService(
             throw new InvalidCredentialsException();
         }
     }
-    
-    private async Task EnsureEmailDoesNotExistAsync(string username)
-    {
-        var usernameAlreadyExists = await userRepo.EmailAlreadyExistsAsync(username);
 
-        if (usernameAlreadyExists)
+    private async Task EnsureEmailDoesNotExistAsync(string email)
+    {
+        var emailAlreadyExists = await userRepo.EmailAlreadyExistsAsync(email);
+
+        if (emailAlreadyExists)
         {
-            throw new EmailAlreadyExistsException(username);
+            throw new EmailAlreadyExistsException();
         }
     }
+
+    // Emails are stored and looked up in one form, so "Anna@Example.com" and "anna@example.com" are the same account.
+    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

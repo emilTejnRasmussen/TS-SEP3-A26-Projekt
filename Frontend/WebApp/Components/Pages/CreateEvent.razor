@@ -3,6 +3,7 @@
 @using System.Net
 @implements IDisposable
 @inject IEventService EventService
+@using WebApp.Components.Components
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
 @inject ILogger<CreateEvent> Logger
@@ -82,39 +83,27 @@
                             <div class="validation-message" role="alert">@error</div>
                         }
 
-                        <div class="flex flex-wrap justify-end gap-sm">
-                            <button class="btn btn-secondary" type="button" @onclick="Cancel" disabled="@isSubmitting">Annuller</button>
-                            <button class="btn btn-primary" type="submit" disabled="@isSubmitting">
-                                <span role="status">@(isSubmitting ? "Opretter event..." : "Opret event")</span>
+        
+                        <div class="flex gap-md">
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@isSubmitting">
+                                @(isSubmitting ? "Opretter..." : "Opret event")
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    @onclick="Cancel">
+                                Annuller
                             </button>
                         </div>
                     </fieldset>
                 </EditForm>
             </section>
-
-            <aside class="flex-column gap-md" aria-label="Forhåndsvisning og gode råd">
-                <span class="text-muted text-small">Forhåndsvisning</span>
-                <article class="card">
-                    <div class="create-event-preview-image" aria-hidden="true"></div>
-                    <div class="card-body flex-column gap-md create-event-preview-content">
-                        <h2>@(string.IsNullOrWhiteSpace(request.Title) ? "Dit event" : request.Title)</h2>
-                        <p class="text-muted text-small">@(string.IsNullOrWhiteSpace(request.ShortDescription) ? "Din korte beskrivelse vises her." : request.ShortDescription)</p>
-                        <span class="text-muted text-small">@request.DateTime.ToString("d. MMMM yyyy 'kl.' HH:mm", DanishCulture)</span>
-                        <span class="text-muted text-small">@(string.IsNullOrWhiteSpace(request.Location) ? "Placering" : request.Location)</span>
-                        @if (request.MaxParticipants > 0)
-                        {
-                            <span class="text-primary text-small">Op til @request.MaxParticipants deltagere</span>
-                        }
-                    </div>
-                </article>
-                <div class="surface card-body">
-                    <h2 class="text-small">Trygt at mødes</h2>
-                    <p class="text-muted text-small">Skriv, hvad man kan forvente, og hvor I mødes. Det giver flere deltagere og mere tryghed.</p>
-                </div>
-            </aside>
         </div>
     }
 </div>
+
 
 @code {
     private static readonly CultureInfo DanishCulture = CultureInfo.GetCultureInfo("da-DK");
@@ -148,7 +137,7 @@
             return true;
         }
 
-        Navigation.NavigateTo("/login");
+        Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl("/events/create"));
         return false;
     }
 
@@ -190,7 +179,7 @@
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {
-            Navigation.NavigateTo("/login");
+            Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl("/events/create"));
         }
         catch (ApiException e)
         {

@@ -171,7 +171,7 @@ END OF AI DESIGN INSTRUCTIONS
 
     /* Layout */
     --content-max-width: 1520px;
-    --navbar-height: 72px;
+    --navbar-height: 107px; /* measured: page-container padding 2 × 32px + nav content 43px */
 
     /* Effects */
     --transition-fast: 150ms ease;
@@ -223,7 +223,13 @@ a {
     color: var(--color-text-muted);
 }
 
+/* !important: Bootstrap defines .link-primary (incl. :hover/:focus) with !important and would make the link blue. */
 .link-primary,
+.link-primary:hover,
+.link-primary:focus {
+    color: var(--color-primary) !important;
+}
+
 .link.active {
     color: var(--color-primary);
 }
@@ -254,6 +260,11 @@ textarea:focus-visible,
 select:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 3px;
+}
+
+/* FocusOnNavigate (Routes.razor) moves focus to the page's h1 for screen readers; the heading is not interactive, so no focus ring. */
+h1:focus {
+    outline: none;
 }
 
 button:disabled,
@@ -296,12 +307,14 @@ p {
     margin-top: 0;
 }
 
+/* !important on the utilities below: Bootstrap defines the same class names with !important,
+   so without it Bootstrap's colours, radii, shadows and borders win over our tokens. */
 .text-muted {
-    color: var(--color-text-muted);
+    color: var(--color-text-muted) !important;
 }
 
 .text-primary {
-    color: var(--color-primary);
+    color: var(--color-primary) !important;
 }
 
 .text-accent {
@@ -542,7 +555,7 @@ p {
 }
 
 .rounded {
-    border-radius: var(--border-radius-md);
+    border-radius: var(--border-radius-md) !important;
 }
 
 .rounded-full {
@@ -550,7 +563,7 @@ p {
 }
 
 .shadow {
-    box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 20%) !important;
 }
 
 
@@ -654,6 +667,7 @@ p {
 }
 
 .form-label {
+    margin-bottom: 0; /* Bootstrap adds 0.5rem; spacing comes from the gap in .form-group */
     color: var(--color-text);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
@@ -758,16 +772,17 @@ textarea.form-control {
     background-color: var(--color-border);
 }
 
+/* !important: Bootstrap defines .border, .border-top and .border-bottom with !important. */
 .border {
-    border: var(--border-width) solid var(--color-border);
+    border: var(--border-width) solid var(--color-border) !important;
 }
 
 .border-top {
-    border-top: var(--border-width) solid var(--color-border);
+    border-top: var(--border-width) solid var(--color-border) !important;
 }
 
 .border-bottom {
-    border-bottom: var(--border-width) solid var(--color-border);
+    border-bottom: var(--border-width) solid var(--color-border) !important;
 }
 
 
@@ -802,6 +817,27 @@ textarea.form-control {
     content: "An error has occurred.";
 }
 
+/* Hidden until Blazor shows it on an unhandled error (MainLayout.razor). */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    padding: var(--spacing-sm) var(--spacing-lg);
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border-top: 1px solid var(--color-error);
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    top: var(--spacing-sm);
+    right: var(--spacing-md);
+    cursor: pointer;
+}
+
 
 /* =====================================================
    12. RESPONSIVE UTILITIES
@@ -824,6 +860,10 @@ textarea.form-control {
 }
 
 @media (max-width: 768px) {
+    :root {
+        --navbar-height: 88px; /* smaller page-container padding, no buttons */
+    }
+
     .page-container {
         padding: var(--spacing-lg);
     }

@@ -1,5 +1,5 @@
 @page "/login"
-@using System.Net
+@using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 @inject ILogger<Login> Logger
@@ -36,7 +36,9 @@
 
                     @if (error is not null)
                     {
-                        <div class="validation-message" role="alert">@error</div>
+                        <div class="validation-message" role="alert">
+                            @error
+                        </div>
                     }
 
                     <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
@@ -46,14 +48,20 @@
             </EditForm>
 
             <p class="login-registration text-muted text-small text-center">
-                Har du ikke en konto? <a class="link link-primary" href="/register">Opret bruger</a>
+                Har du ikke en konto?
+                <a class="link link-primary" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">
+                    Opret bruger
+                </a>
             </p>
         </div>
     </div>
 </section>
 
 @code {
-    private readonly LoginRequest request = new();
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private LoginRequest request = new();
     private string? error;
     private bool isSubmitting;
 
@@ -63,28 +71,11 @@
 
         isSubmitting = true;
         error = null;
+
         try
         {
             await AuthService.LoginAsync(request);
-            Navigation.NavigateTo("/events");
-        }
-        catch (ApiException e)
-        {
-            error = e.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Forkert email eller adgangskode.",
-                HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout
-                    => "Serveren er ikke tilgængelig lige nu. Prøv igen om lidt.",
-                _ => "Du kunne ikke logges ind lige nu. Prøv igen om lidt."
-            };
-        }
-        catch (HttpRequestException)
-        {
-            error = "Serveren er ikke tilgængelig lige nu. Prøv igen om lidt.";
-        }
-        catch (TaskCanceledException)
-        {
-            error = "Serveren svarede ikke i tide. Prøv igen om lidt.";
+            Navigation.NavigateTo(AuthNavigationHelper.GetSafeReturnUrl(ReturnUrl));
         }
         catch (Exception e)
         {

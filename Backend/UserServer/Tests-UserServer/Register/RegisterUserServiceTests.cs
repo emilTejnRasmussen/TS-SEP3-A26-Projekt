@@ -2,6 +2,7 @@ using DTO.Auth;
 using Entities;
 using Exceptions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using Service;
 using Tests_UserServer.Fakes;
 
@@ -21,7 +22,7 @@ public class RegisterUserServiceTests
         repo = new FakeUserRepository();
         tokens = new FakeTokenService();
         hasher = new PasswordHasher<User>();
-        sut = new AuthService(repo, hasher, tokens);
+        sut = new AuthService(repo, hasher, tokens, NullLogger<AuthService>.Instance);
     }
 
     private static RegisterRequest Request(string email = "anna@example.com", string? location = null) => new()

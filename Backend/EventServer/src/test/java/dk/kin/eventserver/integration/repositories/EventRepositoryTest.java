@@ -3,6 +3,7 @@ package dk.kin.eventserver.integration.repositories;
 import dk.kin.eventserver.integration.config.TestDatabaseConfiguration;
 import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.repositories.EventRepository;
+import dk.kin.eventserver.specifications.EventSpecifications;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +13,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -26,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TestDatabaseConfiguration.class)
-class EventRepositoryTest {
+class EventRepositoryTest
+{
 
     @Autowired
     private EventRepository eventRepository;
@@ -36,15 +42,18 @@ class EventRepositoryTest {
 
     @Nested
     @DisplayName("findByHostIdsContaining")
-    class FindByHostIdsContaining {
+    class FindByHostIdsContaining
+    {
 
         @Nested
         @DisplayName("Given no events")
-        class GivenNoEvents {
+        class GivenNoEvents
+        {
 
             @Test
             @DisplayName("Returns an empty list")
-            void returnsEmptyList() {
+            void returnsEmptyList()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(1L);
@@ -56,18 +65,21 @@ class EventRepositoryTest {
 
         @Nested
         @DisplayName("Given one event with one host")
-        class GivenOneEvent {
+        class GivenOneEvent
+        {
 
             private Event event;
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 event = persistEvent(1L);
             }
 
             @Test
             @DisplayName("Returns the event when the host matches")
-            void returnsMatchingEvent() {
+            void returnsMatchingEvent()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(1L);
@@ -80,7 +92,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Returns an empty list when the host does not match")
-            void returnsEmptyListForNonMatchingHost() {
+            void returnsEmptyListForNonMatchingHost()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(2L);
@@ -92,18 +105,21 @@ class EventRepositoryTest {
 
         @Nested
         @DisplayName("Given one event with multiple hosts")
-        class GivenEventWithMultipleHosts {
+        class GivenEventWithMultipleHosts
+        {
 
             private Event event;
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 event = persistEvent(1L, 2L, 3L);
             }
 
             @Test
             @DisplayName("Returns the event for every associated host")
-            void returnsEventForEveryHost() {
+            void returnsEventForEveryHost()
+            {
                 // Act
                 List<Event> firstResult = eventRepository.findByHostIdsContaining(1L);
 
@@ -129,7 +145,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Does not return the event for an unrelated host")
-            void excludesUnrelatedHost() {
+            void excludesUnrelatedHost()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(4L);
@@ -141,14 +158,16 @@ class EventRepositoryTest {
 
         @Nested
         @DisplayName("Given multiple events with different hosts")
-        class GivenMultipleEvents {
+        class GivenMultipleEvents
+        {
 
             private Event firstEvent;
             private Event secondEvent;
             private Event thirdEvent;
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 firstEvent = persistEvent(1L);
                 secondEvent = persistEvent(1L, 2L);
                 thirdEvent = persistEvent(3L);
@@ -156,7 +175,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Returns all matching events and excludes unrelated events")
-            void returnsAllMatchingEvents() {
+            void returnsAllMatchingEvents()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(1L);
@@ -172,7 +192,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Returns only the event associated with the co-host")
-            void returnsOnlyCoHostedEvent() {
+            void returnsOnlyCoHostedEvent()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(2L);
@@ -185,7 +206,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Returns only the independently hosted event")
-            void returnsIndependentlyHostedEvent() {
+            void returnsIndependentlyHostedEvent()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(3L);
@@ -198,7 +220,8 @@ class EventRepositoryTest {
 
             @Test
             @DisplayName("Returns an empty list for an unknown host")
-            void returnsEmptyListForUnknownHost() {
+            void returnsEmptyListForUnknownHost()
+            {
                 // Act
                 List<Event> result =
                         eventRepository.findByHostIdsContaining(99L);
@@ -207,9 +230,219 @@ class EventRepositoryTest {
                 assertThat(result).isEmpty();
             }
         }
+
+        @Nested
+        @DisplayName("Browse events")
+        class BrowseEvents
+        {
+
+            private final LocalDateTime now =
+                    LocalDateTime.of(2030, 1, 1, 12, 0);
+
+            private final Sort sort = Sort.by("dateTime").ascending()
+                    .and(Sort.by("id").ascending());
+
+            private Event pastEvent;
+            private Event currentEvent;
+            private Event firstEvent;
+            private Event secondEvent;
+            private Event largeEvent;
+            private Event laterEvent;
+
+            @BeforeEach
+            void setUp()
+            {
+                laterEvent = persistBrowseEvent(now.plusDays(2), 8);
+                pastEvent = persistBrowseEvent(now.minusHours(1), 5);
+                largeEvent = persistBrowseEvent(now.plusHours(7), 20);
+                currentEvent = persistBrowseEvent(now, 5);
+                firstEvent = persistBrowseEvent(now.plusHours(5), 5);
+                secondEvent = persistBrowseEvent(now.plusHours(6), 10);
+            }
+
+            @Test
+            @DisplayName("Excludes past and current events")
+            void returnsOnlyUpcomingEvents()
+            {
+                Page<Event> result = eventRepository.findAll(
+                        EventSpecifications.upcoming(now),
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertThat(result.getContent())
+                        .extracting(Event::getId)
+                        .containsExactly(
+                                firstEvent.getId(),
+                                secondEvent.getId(),
+                                largeEvent.getId(),
+                                laterEvent.getId()
+                        );
+            }
+
+            @Test
+            @DisplayName("Filters events by maximum participants")
+            void returnsSmallGroups()
+            {
+                Specification<Event> spec =
+                        EventSpecifications.upcoming(now)
+                                .and(EventSpecifications.maxParticipants(10));
+
+                Page<Event> result = eventRepository.findAll(
+                        spec,
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertThat(result.getContent())
+                        .extracting(Event::getId)
+                        .containsExactly(
+                                firstEvent.getId(),
+                                secondEvent.getId(),
+                                laterEvent.getId()
+                        );
+            }
+
+            @Test
+            @DisplayName("Filters events by evening time range")
+            void returnsEveningEvents()
+            {
+                Specification<Event> spec =
+                        EventSpecifications.upcoming(now)
+                                .and(EventSpecifications.startsAfter(
+                                        now.toLocalDate().atTime(17, 0)))
+                                .and(EventSpecifications.startsBefore(
+                                        now.toLocalDate().plusDays(1)
+                                                .atStartOfDay()));
+
+                Page<Event> result = eventRepository.findAll(
+                        spec,
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertThat(result.getContent())
+                        .extracting(Event::getId)
+                        .containsExactly(
+                                firstEvent.getId(),
+                                secondEvent.getId(),
+                                largeEvent.getId()
+                        );
+            }
+
+            @Test
+            @DisplayName("Combines date and participant filters")
+            void combinesFilters()
+            {
+                Specification<Event> spec =
+                        EventSpecifications.upcoming(now)
+                                .and(EventSpecifications.maxParticipants(10))
+                                .and(EventSpecifications.startsAfter(
+                                        now.plusHours(5)))
+                                .and(EventSpecifications.startsBefore(
+                                        now.plusDays(1)));
+
+                Page<Event> result = eventRepository.findAll(
+                        spec,
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertThat(result.getContent())
+                        .extracting(Event::getId)
+                        .containsExactly(
+                                firstEvent.getId(),
+                                secondEvent.getId()
+                        );
+            }
+
+            @Test
+            @DisplayName("Returns correct pagination metadata")
+            void returnsPaginatedEvents()
+            {
+                Page<Event> result = eventRepository.findAll(
+                        EventSpecifications.upcoming(now),
+                        PageRequest.of(0, 2, sort)
+                );
+
+                assertAll(
+                        () -> assertThat(result.getContent())
+                                .extracting(Event::getId)
+                                .containsExactly(
+                                        firstEvent.getId(),
+                                        secondEvent.getId()
+                                ),
+
+                        () -> assertThat(result.getTotalElements())
+                                .isEqualTo(4),
+
+                        () -> assertThat(result.getTotalPages())
+                                .isEqualTo(2),
+
+                        () -> assertThat(result.hasNext()).isTrue()
+                );
+            }
+
+            @Test
+            @DisplayName("Returns the remaining events on the second page")
+            void returnsSecondPage()
+            {
+                Page<Event> result = eventRepository.findAll(
+                        EventSpecifications.upcoming(now),
+                        PageRequest.of(1, 2, sort)
+                );
+
+                assertAll(
+                        () -> assertThat(result.getContent())
+                                .extracting(Event::getId)
+                                .containsExactly(
+                                        largeEvent.getId(),
+                                        laterEvent.getId()
+                                ),
+
+                        () -> assertThat(result.hasNext()).isFalse()
+                );
+            }
+
+            @Test
+            @DisplayName("Returns an empty page when no events match")
+            void returnsEmptyPage()
+            {
+                Specification<Event> spec =
+                        EventSpecifications.upcoming(now)
+                                .and(EventSpecifications.maxParticipants(1));
+
+                Page<Event> result = eventRepository.findAll(
+                        spec,
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertAll(
+                        () -> assertThat(result.getContent()).isEmpty(),
+                        () -> assertThat(result.getTotalElements()).isZero(),
+                        () -> assertThat(result.getTotalPages()).isZero()
+                );
+            }
+
+            @Test
+            @DisplayName("Sorts events with identical start times by ID")
+            void sortsByIdWhenStartTimesAreEqual()
+            {
+                Event first = persistBrowseEvent(now.plusDays(5), 5);
+                Event second = persistBrowseEvent(now.plusDays(5), 5);
+
+                Page<Event> result = eventRepository.findAll(
+                        EventSpecifications.upcoming(now)
+                                .and(EventSpecifications.startsAfter(
+                                        now.plusDays(5))),
+                        PageRequest.of(0, 20, sort)
+                );
+
+                assertThat(result.getContent())
+                        .extracting(Event::getId)
+                        .containsExactly(first.getId(), second.getId());
+            }
+        }
     }
 
-    private Event persistEvent(Long... hostIds) {
+    private Event persistEvent(Long... hostIds)
+    {
         Event event = new Event();
 
         event.setTitle("Test event");
@@ -219,6 +452,27 @@ class EventRepositoryTest {
         event.setMaxParticipants(10);
         event.setDateTime(LocalDateTime.now().plusDays(1));
         event.setHostIds(new HashSet<>(Set.of(hostIds)));
+
+        Event savedEvent = eventRepository.saveAndFlush(event);
+
+        entityManager.clear();
+
+        return savedEvent;
+    }
+
+    private Event persistBrowseEvent(
+            LocalDateTime dateTime,
+            int maxParticipants
+    ) {
+        Event event = new Event();
+
+        event.setTitle("Test event");
+        event.setShortDescription("Short description");
+        event.setLongDescription("Long description");
+        event.setLocation("Aarhus");
+        event.setMaxParticipants(maxParticipants);
+        event.setDateTime(dateTime);
+        event.setHostIds(new HashSet<>(Set.of(1L)));
 
         Event savedEvent = eventRepository.saveAndFlush(event);
 

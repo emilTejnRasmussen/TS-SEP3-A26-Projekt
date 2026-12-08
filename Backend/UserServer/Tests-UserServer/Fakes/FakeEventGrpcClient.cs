@@ -39,9 +39,32 @@ public class FakeEventGrpcClient : IEventGrpcClient
         throw new NotImplementedException();
     }
     
+    public EventBrowseRequest? LastBrowseRequest
+    {
+        get;
+        private set;
+    }
+
+    public int BrowseCalls { get; private set; }
+
+    public Kin.Events.BrowseEventsResponse BrowseResponse
+    {
+        get;
+        set;
+    } = new();
+
     public Task<Kin.Events.BrowseEventsResponse> BrowseEventsAsync(
         EventBrowseRequest request)
     {
-        throw new NotImplementedException();
+        LastBrowseRequest = request;
+        BrowseCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<Kin.Events.BrowseEventsResponse>(
+                Failure);
+        }
+
+        return Task.FromResult(BrowseResponse);
     }
 }

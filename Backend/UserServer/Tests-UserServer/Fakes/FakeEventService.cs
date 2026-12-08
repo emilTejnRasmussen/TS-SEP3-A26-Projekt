@@ -47,11 +47,6 @@ public class FakeEventService : IEventService
         return Task.FromResult(MyEvents);
     }
 
-    public Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request)
-    {
-        throw new NotImplementedException();
-    }
-
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {
@@ -61,5 +56,33 @@ public class FakeEventService : IEventService
     public Task<EventResponse> GetEventByIdAsync(long id)
     {
         throw new NotImplementedException();
+    }
+    
+    public EventBrowseRequest? LastBrowseRequest
+    {
+        get;
+        private set;
+    }
+
+    public int BrowseCalls { get; private set; }
+
+    public EventBrowseResponse BrowseResponse
+    {
+        get;
+        set;
+    } = new([], 0, 20, 0, 0);
+
+    public Task<EventBrowseResponse> BrowseEventsAsync(
+        EventBrowseRequest request)
+    {
+        LastBrowseRequest = request;
+        BrowseCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventBrowseResponse>(Failure);
+        }
+
+        return Task.FromResult(BrowseResponse);
     }
 }

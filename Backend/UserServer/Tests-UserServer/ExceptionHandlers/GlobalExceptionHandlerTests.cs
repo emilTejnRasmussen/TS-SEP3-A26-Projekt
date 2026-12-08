@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Services.Exceptions;
 using UserAPI.ExceptionHandlers;
+using Grpc.Core;
 
 namespace Tests_UserServer.ExceptionHandlers;
 
@@ -154,6 +155,57 @@ public class GlobalExceptionHandlerTests
                     json.RootElement.GetProperty("error").GetString(),
                     Is.EqualTo("An unexpected error occurred"));
             });
+        }
+    }
+
+    [TestFixture]
+    public class GivenEventServerFailure : TestContext
+    {
+        [TestCase(
+            StatusCode.Unavailable,
+            StatusCodes.Status503ServiceUnavailable)]
+        [TestCase(
+            StatusCode.InvalidArgument,
+            StatusCodes.Status400BadRequest)]
+        [TestCase(
+            StatusCode.Internal,
+            StatusCodes.Status500InternalServerError)]
+        public async Task ReturnsExpectedHttpStatus(
+            StatusCode grpcStatus,
+            int expectedHttpStatus)
+        {
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Path = "/api/v1/events/browse";
+
+            var handled = await HandleAsync(
+                new RpcException(
+                    new Status(grpcStatus, "EventServer failure")));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(handled, Is.True);
+
+                Assert.That(
+                    context.Response.StatusCode,
+                    Is.EqualTo(expectedHttpStatus));
+            });
+        }
+
+        [Test]
+        public async Task DoesNotExposeInternalServerDetails()
+        {
+            const string internalMessage =
+                "Sensitive database failure details";
+
+            await HandleAsync(new RpcException(
+                new Status(
+                    StatusCode.Internal,
+                    internalMessage)));
+
+            var body = await ReadResponseBodyAsync();
+
+            Assert.That(body,
+                Does.Not.Contain(internalMessage));
         }
     }
 }

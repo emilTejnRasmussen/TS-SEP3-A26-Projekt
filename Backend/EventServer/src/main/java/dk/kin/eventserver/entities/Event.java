@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.Hibernate;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -41,6 +42,13 @@ public class Event {
 
     @Positive
     private int maxParticipants;
+
+    @Setter(AccessLevel.NONE)
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'ACTIVE'")
+    @Column(nullable = false)
+    private EventStatus status = EventStatus.ACTIVE;
 
     @NotNull
     @Column(nullable = false)
@@ -96,6 +104,18 @@ public class Event {
         }
 
         hostIds.remove(userId);
+    }
+
+    public void cancel() {
+        if (status == EventStatus.CANCELLED) {
+            throw new IllegalStateException("Event is already cancelled");
+        }
+
+        if (!dateTime.isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException("Event has already started");
+        }
+
+        status = EventStatus.CANCELLED;
     }
 
     public void initializeHostIds() {

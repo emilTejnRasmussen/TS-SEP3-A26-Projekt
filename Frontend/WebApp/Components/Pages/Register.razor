@@ -1,4 +1,5 @@
 @page "/register"
+@layout AuthLayout
 @using System.Net
 @using WebApp.Components.Components
 @inject IAuthService AuthService
@@ -6,58 +7,56 @@
 
 <PageTitle>Opret konto</PageTitle>
 
-<section class="register-page">
-    <div class="register-card surface shadow flex flex-column gap-lg">
-        <div>
-            <h1>Opret konto</h1>
-            <p class="text-muted">Det tager ét minut - Så er du klar til dit første spot.</p>
+<div class="flex-column gap-lg">
+    <div>
+        <h1>Opret konto</h1>
+        <p class="text-muted">Det tager ét minut - Så er du klar til dit første spot.</p>
+    </div>
+
+    <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="form">
+        <DataAnnotationsValidator />
+
+        <div class="form-group">
+            <label class="form-label" for="register-name">Navn</label>
+            <InputText id="register-name" class="form-control" placeholder="Dit navn"
+                       autocomplete="name" @bind-Value="request.Name" />
+            <ValidationMessage For="() => request.Name" />
         </div>
 
-        <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="register" class="form">
-            <DataAnnotationsValidator />
+        <div class="form-group">
+            <label class="form-label" for="register-email">E-mail</label>
+            <InputText id="register-email" class="form-control" type="email" placeholder="din@mail.dk"
+                       autocomplete="email" @bind-Value="request.Email" />
+            <ValidationMessage For="() => request.Email" />
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="register-name">Navn</label>
-                <InputText id="register-name" class="form-control" placeholder="Dit navn"
-                           autocomplete="name" @bind-Value="request.Name" />
-                <ValidationMessage For="() => request.Name" />
-            </div>
+        <div class="form-group">
+            <label class="form-label" for="register-password">Adgangskode</label>
+            <InputText id="register-password" class="form-control" type="password" placeholder="Mindst 8 tegn"
+                       autocomplete="new-password" @bind-Value="request.Password" />
+            <ValidationMessage For="() => request.Password" />
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="register-email">E-mail</label>
-                <InputText id="register-email" class="form-control" type="email" placeholder="din@mail.dk"
-                           autocomplete="email" @bind-Value="request.Email" />
-                <ValidationMessage For="() => request.Email" />
-            </div>
+        <div class="form-group">
+            <label class="form-label" for="register-location">Placering (valgfri)</label>
+            <InputText id="register-location" class="form-control" placeholder="Aarhus"
+                       autocomplete="address-level2" @bind-Value="request.Location" />
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="register-password">Adgangskode</label>
-                <InputText id="register-password" class="form-control" type="password" placeholder="Mindst 8 tegn"
-                           autocomplete="new-password" @bind-Value="request.Password" />
-                <ValidationMessage For="() => request.Password" />
-            </div>
+        @if (error is not null)
+        {
+            <p class="validation-message" role="alert">@error</p>
+        }
 
-            <div class="form-group">
-                <label class="form-label" for="register-location">Placering (valgfri)</label>
-                <InputText id="register-location" class="form-control" placeholder="Aarhus"
-                           autocomplete="address-level2" @bind-Value="request.Location" />
-            </div>
+        <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
+            @(isSubmitting ? "Opretter konto…" : "Opret konto")
+        </button>
+    </EditForm>
 
-            @if (error is not null)
-            {
-                <p class="validation-message" role="alert">@error</p>
-            }
-
-            <button class="btn btn-primary w-full" type="submit" disabled="@isSubmitting">
-                @(isSubmitting ? "Opretter konto…" : "Opret konto")
-            </button>
-        </EditForm>
-
-        <p class="text-small text-muted text-center">
-            Har du allerede en konto? <a class="link link-primary" href="@AuthNavigationHelper.GetLoginUrl(ReturnUrl)">Log ind</a>
-        </p>
-    </div>
-</section>
+    <p class="text-small text-muted text-center">
+        Har du allerede en konto? <a class="link link-primary" href="@AuthNavigationHelper.GetLoginUrl(ReturnUrl)">Log ind</a>
+    </p>
+</div>
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]

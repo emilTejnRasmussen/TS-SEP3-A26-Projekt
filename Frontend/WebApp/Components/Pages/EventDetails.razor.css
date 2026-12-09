@@ -4,6 +4,28 @@
     gap: var(--spacing-md);
 }
 
+.banner {
+    width: 100%;
+}
+
+.banner-content {
+    max-width: var(--content-max-width);
+    padding: var(--spacing-md) var(--spacing-2xl);
+    margin: 0;
+}
+
+.banner-host {
+    background-color: var(--color-accent);
+}
+
+.banner-joined {
+    background-color: var(--color-primary);
+}
+
+.banner-full {
+    background-color: var(--color-surface-hover);
+}
+
 @media (max-width: 1024px) {
     .event-info-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

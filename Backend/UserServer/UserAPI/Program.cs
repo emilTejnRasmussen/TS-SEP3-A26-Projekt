@@ -43,11 +43,12 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options => 
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddScoped<IParticipationService, ParticipationService>();
+
 builder.Services.AddScoped<IEventGrpcClient, EventGrpcClient>();
 builder.Services.AddScoped<IParticipationGrpcClient, ParticipationGrpcClient>();
 

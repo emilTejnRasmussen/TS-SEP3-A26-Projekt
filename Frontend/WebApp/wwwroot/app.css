@@ -300,6 +300,10 @@ p {
     color: var(--color-text-muted);
 }
 
+.no-margin {
+    margin: 0;
+}
+
 .text-primary {
     color: var(--color-primary);
 }
@@ -462,6 +466,7 @@ p {
 
 .grid-2-icon {
     grid-template-columns: auto 1fr;
+    align-content: start;
 }
 
 .grid-3 {
@@ -651,6 +656,14 @@ p {
     opacity: 0.5;
     pointer-events: none;
 }
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-primary));
+}
+
 
 
 /* =====================================================

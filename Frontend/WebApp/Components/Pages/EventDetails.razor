@@ -12,6 +12,37 @@
 
 <PageTitle>@(eventDetails?.Title ?? "Eventdetaljer")</PageTitle>
 
+@if (eventDetails is not null)
+{
+    @* Statusbanner *@
+    @if (eventDetails.IsHost)
+    {
+        <div class="banner banner-host">
+            <p class="banner-content">Du er vært for dette event. Du kan se deltagerne.</p>
+        </div>
+    }
+    else if (eventDetails.IsSignedUp)
+    {
+        <div class="banner banner-joined">
+            <p class="banner-content">Du er tilmeldt dette event. Din plads er reserveret.</p>
+        </div>
+    }
+    else if (eventDetails.IsOnWaitingList)
+    {
+        <div class="banner banner-joined">
+            <p class="banner-content">
+                Du står på ventelisten som nummer @eventDetails.PlaceOnWaitingList.
+            </p>
+        </div>
+    }
+    else if (eventDetails.IsFullyBooked)
+    {
+        <div class="banner banner-full">
+            <p class="banner-content">Dette event er fuldt booket.</p>
+        </div>
+    }
+}
+
 <div class="page-container" lang="da">
 
     @if (isLoading && eventDetails is null)
@@ -38,39 +69,6 @@
     }
     else if (eventDetails is not null)
     {
-        @* Statusbanner *@
-        @if (eventDetails.IsHost)
-        {
-            <div class="surface card-body flex align-center gap-md">
-                <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
-                <p>Du er vært for dette event. Du kan se deltagerne.</p>
-            </div>
-        }
-        else if (eventDetails.IsSignedUp)
-        {
-            <div class="surface card-body flex align-center gap-md">
-                <i class="bi bi-check-circle text-primary" aria-hidden="true"></i>
-                <p>Du er tilmeldt dette event. Din plads er reserveret.</p>
-            </div>
-        }
-        else if (eventDetails.IsOnWaitingList)
-        {
-            <div class="surface card-body flex align-center gap-md">
-                <i class="bi bi-clock text-primary" aria-hidden="true"></i>
-                <p>
-                    Du står på ventelisten som nummer
-                    @eventDetails.PlaceOnWaitingList.
-                </p>
-            </div>
-        }
-        else if (eventDetails.IsFullyBooked)
-        {
-            <div class="surface card-body flex align-center gap-md">
-                <i class="bi bi-lock text-accent" aria-hidden="true"></i>
-                <p>Dette event er fuldt booket.</p>
-            </div>
-        }
-
         @if (actionMessage is not null)
         {
             <p class="text-primary" role="status">@actionMessage</p>
@@ -186,10 +184,9 @@
                     {
                         <div class="flex align-center gap-md">
 
-                            <div class="surface rounded flex-center">
-                                <span>@GetInitials(host.Name)</span>
-                            </div>
-
+                            <button class="avatar rounded-full">
+                                <strong>@GetInitials(host.Name)</strong>
+                            </button>
                             <div class="flex-column">
                                 <strong>@host.Name</strong>
                                 <span class="text-muted text-small">Vært for eventet</span>
@@ -202,7 +199,7 @@
                 @* Deltagerliste – kun for værten *@
                 @if (eventDetails.IsHost && eventDetails.Participants is not null)
                 {
-                    <section class="surface card-body flex-column gap-md">
+                    <section class="surface card-body flex-column gap-md card-body-margin">
 
                         <div class="flex-between flex-wrap gap-md">
                             <h2>
@@ -229,9 +226,9 @@
                                 {
                                     <div class="flex align-center gap-md">
 
-                                        <div class="surface rounded flex-center">
-                                            <span>@GetInitials(participant.Name)</span>
-                                        </div>
+                                            <button class="avatar rounded-full">
+                                                <strong>@GetInitials(participant.Name)</strong>
+                                            </button>
 
                                         <div class="flex-column">
                                             <strong>@participant.Name</strong>
@@ -259,30 +256,17 @@
 
                 @* Tilmeldingskort *@
                 <section class="surface card-body flex-column gap-md">
-
-                    <div class="flex-between align-center">
-                        <h2>Tilmelding</h2>
+                    <p class="no-margin">Tilmelding</p>
+                    <div class="flex-between align-center gap-sm">
+                        <h3 class="no-margin">@eventDetails.AvailableSpots ledige pladser</h3>
 
                         @if (eventDetails.IsHost)
                         {
-                            <span class="badge badge-primary">Vært</span>
-                        }
-                        else if (eventDetails.IsSignedUp)
-                        {
-                            <span class="badge badge-primary">Tilmeldt</span>
-                        }
-                        else if (eventDetails.IsOnWaitingList)
-                        {
-                            <span class="badge badge-primary">Venteliste</span>
+                            <span class="badge badge-accent">Værtsfunktioner</span>
                         }
                     </div>
 
-                    <div class="flex-column gap-xs">
-                        <strong>@eventDetails.AvailableSpots</strong>
-                        <span class="text-muted text-small">Ledige pladser</span>
-                    </div>
-
-                    <p class="text-muted text-small">
+                    <p class="text-muted text-small no-margin">
                         @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
                         er tilmeldt
                     </p>
@@ -294,57 +278,55 @@
 
                     @if (eventDetails.IsHost)
                     {
-                        <p class="text-muted">
-                            Du er vært for dette event.
+                        <button class="btn btn-primary">
+                            Rediger event
+                        </button>
+                        <button class="btn btn-secondary">
+                            Aflys event
+                        </button>
+                        <p class="text-muted text-small">
+                            Ændringer sender automatisk en opdatering til de tilmeldte.
                         </p>
                     }
                     else if (eventDetails.IsSignedUp)
                     {
-                        <div class="surface card-body flex-column gap-md">
-
-                            <div class="flex align-center gap-sm">
-                                <i class="bi bi-check-circle text-primary"
-                                   aria-hidden="true"></i>
-                                <strong>Du er tilmeldt</strong>
-                            </div>
-
-                            <p class="text-muted text-small">
-                                Din plads er reserveret.
-                            </p>
-
-                            <div class="flex align-center gap-sm">
-                                <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                                <span>@eventDetails.Location</span>
-                            </div>
-
-                            <button type="button"
-                                    class="btn btn-outline"
-                                    disabled="@isProcessing"
-                                    @onclick="CancelParticipationAsync">
-                                @(isProcessing ? "Afmelder..." : "Afmeld deltagelse")
-                            </button>
-
+                        <div class="flex align-center gap-sm">
+                            <i class="bi bi-check-circle text-primary"
+                               aria-hidden="true"></i>
+                            <strong>Du er tilmeldt</strong>
                         </div>
+
+                        <p class="text-muted text-small">
+                            Din plads er reserveret.
+                        </p>
+
+                        <div class="flex align-center gap-sm">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            <span>@eventDetails.Location</span>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                disabled="@isProcessing"
+                                @onclick="CancelParticipationAsync">
+                            @(isProcessing ? "Afmelder..." : "Afmeld deltagelse")
+                        </button>
                     }
                     else if (eventDetails.IsOnWaitingList)
                     {
-                        <div class="surface card-body flex-column gap-md">
+                        <strong>Du står på ventelisten</strong>
 
-                            <strong>Du står på ventelisten</strong>
+                        <p class="text-muted text-small">
+                            Din placering er nummer
+                            @eventDetails.PlaceOnWaitingList.
+                        </p>
 
-                            <p class="text-muted text-small">
-                                Din placering er nummer
-                                @eventDetails.PlaceOnWaitingList.
-                            </p>
-
-                            <button type="button"
-                                    class="btn btn-outline"
-                                    disabled="@isProcessing"
-                                    @onclick="CancelParticipationAsync">
-                                @(isProcessing ? "Afmelder..." : "Forlad ventelisten")
-                            </button>
-
-                        </div>
+                        <button type="button"
+                                class="btn btn-outline"
+                                disabled="@isProcessing"
+                                @onclick="CancelParticipationAsync">
+                            @(isProcessing ? "Afmelder..." : "Forlad ventelisten")
+                        </button>
                     }
                     else if (eventDetails.IsFullyBooked)
                     {
@@ -354,10 +336,11 @@
                             </p>
 
                             <button type="button"
-                                    class="btn btn-secondary"
-                                    disabled>
-                                <i class="bi bi-lock" aria-hidden="true"></i>
-                                Tilmelding er lukket
+                                    class="btn btn-primary"
+                                    @onclick="JoinEventAsync"
+                                    disabled="@isProcessing">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                Skriv mig på ventelisten
                             </button>
                         </div>
                     }
@@ -403,10 +386,10 @@
                 <section class="surface card-body flex-column gap-md">
 
                     <div class="grid grid-2-icon">
-                        <i class="bi bi-shield-check text-primary icon-lg"
+                        <i class="bi bi-shield-check text-primary"
                            aria-hidden="true"></i>
 
-                        <h2>Trygt at mødes</h2>
+                        <h4 class="no-margin">Trygt at mødes</h4>
                     </div>
 
                     <p class="text-muted text-small">
@@ -510,8 +493,6 @@
             await ParticipationService.JoinAsync(Id);
 
             await LoadEventAsync();
-
-            actionMessage = "Du er nu tilmeldt eventet.";
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {

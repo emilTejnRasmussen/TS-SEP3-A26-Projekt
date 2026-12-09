@@ -16,6 +16,10 @@ public class FakeUserRepository : IUserRepository
 
     public IReadOnlyList<User> Users => _users;
     public int AddCalls { get; private set; }
+    
+    public int GetManyByIdsCalls { get; private set; }
+
+    public List<long> LastRequestedIds { get; private set; } = [];
 
     // Set by a test to make AddAsync fail like the database would (e.g. unique index violation).
     public Exception? AddAsyncThrows { get; set; }
@@ -64,6 +68,15 @@ public class FakeUserRepository : IUserRepository
         _users.FirstOrDefault(u => u.Id == id) ?? throw new UserNotFoundException(id);
 
     // User.Id has a private setter (the database generates it), so the fake sets it through reflection.
-    private void AssignId(User user) =>
-        typeof(User).GetProperty(nameof(User.Id))!.SetValue(user, _nextId++);
+    private void AssignId(User user) => typeof(User).GetProperty(nameof(User.Id))!.SetValue(user, _nextId++);
+    
+    public Task<List<User>> GetManyByIdsAsync(IEnumerable<long> ids)
+    {
+        GetManyByIdsCalls++;
+        LastRequestedIds = ids.ToList();
+
+        return Task.FromResult(
+            _users.Where(u => LastRequestedIds.Contains(u.Id))
+                .ToList());
+    }
 }

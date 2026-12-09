@@ -1,0 +1,5 @@
+/* Smaller section headings without the browser's default margin. */
+.section-title {
+    margin: 0;
+    font-size: var(--font-size-xl);
+}

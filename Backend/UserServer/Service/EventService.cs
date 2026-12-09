@@ -1,4 +1,5 @@
-﻿using DTO.Event;
+﻿using System.Globalization;
+using DTO.Event;
 using GrpcClient;
 using Repository;
 using Service.Interface;
@@ -31,6 +32,52 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
     public Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)
     {
         return eventClient.GetManyAsync(hostId);
+    }
+    
+    public async Task<EventBrowseResponse> BrowseEventsAsync(
+        EventBrowseRequest request)
+    {
+        var response = await eventClient.BrowseEventsAsync(request);
+
+        var hostIds = response.Events
+            .SelectMany(e => e.HostIds)
+            .Distinct()
+            .ToList();
+
+        var users = await userRepository.GetManyByIdsAsync(hostIds);
+
+        var hostsById = users.ToDictionary(
+            u => u.Id,
+            u => new HostResponse(u.Id, u.Name));
+
+        var events = new List<EventBrowseItem>();
+
+        foreach (var e in response.Events)
+        {
+            var hosts = e.HostIds
+                .Where(hostsById.ContainsKey)
+                .Select(id => hostsById[id])
+                .ToList();
+
+            events.Add(new EventBrowseItem(
+                e.Id,
+                e.Title,
+                e.ShortDescription,
+                DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture),
+                e.Location,
+                hosts,
+                e.AvailableSpots,
+                e.HasPrimaryHostId ? e.PrimaryHostId : null
+            ));
+        }
+
+        return new EventBrowseResponse(
+            events,
+            response.Page,
+            response.Size,
+            response.TotalElements,
+            response.TotalPages
+        );
     }
     
     public async Task<MyEventsResponse> GetMyEventsAsync(long userId)

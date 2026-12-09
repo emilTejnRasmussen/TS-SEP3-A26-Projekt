@@ -6,6 +6,7 @@ import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.grpc.server.service.GrpcService;
 
 import java.time.LocalDateTime;
@@ -145,5 +146,108 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                             .asRuntimeException()
             );
         }
+    }
+
+    @Override
+    public void browseEvents(
+            BrowseEventsRequest request,
+            StreamObserver<BrowseEventsResponse> responseObserver) {
+        try {
+            validateBrowseRequest(request);
+
+            Integer maxParticipants = request.hasMaxParticipants()
+                    ? request.getMaxParticipants()
+                    : null;
+
+            LocalDateTime startsAfter = request.hasStartsAfter()
+                    ? LocalDateTime.parse(request.getStartsAfter())
+                    : null;
+
+            LocalDateTime startsBefore = request.hasStartsBefore()
+                    ? LocalDateTime.parse(request.getStartsBefore())
+                    : null;
+
+            if (startsAfter != null && startsBefore != null && !startsBefore.isAfter(startsAfter)) {
+                throw new IllegalArgumentException("Starts before must be later than starts after");
+            }
+
+            Page<Event> events = eventService.browseEvents(
+                    request.getPage(),
+                    request.getSize(),
+                    maxParticipants,
+                    startsAfter,
+                    startsBefore
+            );
+
+            BrowseEventsResponse.Builder response =
+                    BrowseEventsResponse.newBuilder()
+                            .setPage(events.getNumber())
+                            .setSize(events.getSize())
+                            .setTotalElements(events.getTotalElements())
+                            .setTotalPages(events.getTotalPages());
+
+            for (Event event : events.getContent()) {
+                response.addEvents(toBrowseItem(event));
+            }
+
+            responseObserver.onNext(response.build());
+            responseObserver.onCompleted();
+
+        } catch (DateTimeParseException e) {
+            log.debug("Event browsing rejected: Invalid date format");
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription("Invalid date format")
+                            .asRuntimeException()
+            );
+
+        } catch (IllegalArgumentException e) {
+            log.debug("Event browsing rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while browsing events", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
+    private void validateBrowseRequest(BrowseEventsRequest request) {
+        if (request.getPage() < 0) {
+            throw new IllegalArgumentException("Page must not be negative");
+        }
+
+        if (request.getSize() < 1 || request.getSize() > 100) {
+            throw new IllegalArgumentException("Page size must be between 1 and 100");
+        }
+
+        if (request.hasMaxParticipants() && request.getMaxParticipants() < 1) {
+            throw new IllegalArgumentException("Maximum participants must be positive");
+        }
+    }
+
+    private EventBrowseItem toBrowseItem(Event event) {
+        return EventBrowseItem.newBuilder()
+                .setId(event.getId())
+                .setTitle(event.getTitle())
+                .setShortDescription(event.getShortDescription())
+                .setDateTime(event.getDateTime().toString())
+                .addAllHostIds(event.getHostIds())
+
+                // TODO: Map safe location
+                // TODO: Map primary host ID
+                // TODO: Calculate available spots
+
+                .build();
     }
 }

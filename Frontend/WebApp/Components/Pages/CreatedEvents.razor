@@ -41,7 +41,12 @@
                 <div class="grid grid-4">
                     @foreach (var ev in events.UpcomingEvents)
                     {
-                        <EventCard @key="ev.Id" Event="ev" />
+                        <EventCard @key="ev.Id"
+                                   Id="ev.Id"
+                                   Title="@ev.Title"
+                                   ShortDescription="@ev.ShortDescription"
+                                   DateTime="ev.DateTime"
+                                   Location="@ev.Location" />
                     }
                 </div>
             }
@@ -58,7 +63,13 @@
                 <div class="grid grid-4">
                     @foreach (var ev in events.PastEvents)
                     {
-                        <EventCard @key="ev.Id" Event="ev" IsPast="true" />
+                        <EventCard @key="ev.Id"
+                                   Id="ev.Id"
+                                   Title="@ev.Title"
+                                   ShortDescription="@ev.ShortDescription"
+                                   DateTime="ev.DateTime"
+                                   Location="@ev.Location"
+                                   IsPast="true"/>
                     }
                 </div>
             }

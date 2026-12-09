@@ -5,6 +5,7 @@ namespace WebApp.Services;
 public interface IEventService
 {
     Task<EventResponse> CreateAsync(CreateEventRequest request);
+    Task<EventResponse> CancelAsync(long eventId);
     Task<MyEventsResponse> GetMyEventsAsync();
     Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request);
 }

@@ -2,6 +2,8 @@ using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using DTO.Event;
+using Grpc.Core;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Tests_UserServer.Fakes;
@@ -32,7 +34,8 @@ public class EventsControllerTests
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    new DateTime(2030, 1, 1, 12, 0, 0)
+                    new DateTime(2030, 1, 1, 12, 0, 0),
+                    EventStatus.Active
                 );
             }
         }
@@ -264,7 +267,8 @@ public class EventsControllerTests
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    dateTime
+                    dateTime,
+                    EventStatus.Active
                 );
             }
         }
@@ -479,6 +483,133 @@ public class EventsControllerTests
         }
 
         [TestFixture]
+        public class CancelEvent
+        {
+            private FakeEventService eventService = null!;
+            private EventsController controller = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                eventService = new FakeEventService();
+                controller = new EventsController(eventService);
+
+                eventService.CancelResponse = new EventResponse(
+                    Id: 17L,
+                    Title: "Test event",
+                    ShortDescription: "Short description",
+                    LongDescription: "Long description",
+                    Location: "Aarhus",
+                    MaxParticipants: 10,
+                    DateTime: new DateTime(2030, 1, 1, 18, 0, 0),
+                    HostIds: [1L],
+                    Status: EventStatus.Cancelled
+                );
+            }
+
+            private void AuthenticateUser(long userId)
+            {
+                var claims = new[]
+                {
+                    new Claim(
+                        JwtRegisteredClaimNames.Sub,
+                        userId.ToString(CultureInfo.InvariantCulture))
+                };
+
+                var identity = new ClaimsIdentity(claims, "Test");
+
+                controller.ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext
+                    {
+                        User = new ClaimsPrincipal(identity)
+                    }
+                };
+            }
+
+            [TestCase(17L, 1L)]
+            [TestCase(42L, 2L)]
+            [TestCase(long.MaxValue, long.MaxValue)]
+            public async Task PassesAuthenticatedUserIdToService(
+                long eventId,
+                long userId)
+            {
+                AuthenticateUser(userId);
+
+                await controller.CancelEvent(eventId);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        eventService.LastCancelledEventId,
+                        Is.EqualTo(eventId));
+
+                    Assert.That(
+                        eventService.LastCancellingUserId,
+                        Is.EqualTo(userId));
+
+                    Assert.That(
+                        eventService.CancelCalls,
+                        Is.EqualTo(1));
+                });
+            }
+
+            [Test]
+            public async Task ReturnsOkWithCancelledEvent()
+            {
+                AuthenticateUser(1L);
+
+                var result = await controller.CancelEvent(17L);
+
+                Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+                var response = (OkObjectResult)result;
+                var body = (EventResponse)response.Value!;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(response.StatusCode,
+                        Is.EqualTo(StatusCodes.Status200OK));
+
+                    Assert.That(body,
+                        Is.SameAs(eventService.CancelResponse));
+
+                    Assert.That(body.Status,
+                        Is.EqualTo(EventStatus.Cancelled));
+                });
+            }
+
+            [TestCase(StatusCode.NotFound)]
+            [TestCase(StatusCode.PermissionDenied)]
+            [TestCase(StatusCode.FailedPrecondition)]
+            [TestCase(StatusCode.Unavailable)]
+            public void PropagatesServiceFailure(StatusCode statusCode)
+            {
+                AuthenticateUser(1L);
+
+                var failure = new RpcException(
+                    new Status(statusCode, "Event service failure"));
+
+                eventService.Failure = failure;
+
+                var exception = Assert.ThrowsAsync<RpcException>(async () => await controller.CancelEvent(17L));
+
+                Assert.That(exception, Is.SameAs(failure));
+            }
+
+            [Test]
+            public void RequiresAuthorization()
+            {
+                var method = typeof(EventsController)
+                    .GetMethod(nameof(EventsController.CancelEvent))!;
+
+                Assert.That(
+                    method.IsDefined(typeof(AuthorizeAttribute), true),
+                    Is.True);
+            }
+        }
+
+        [TestFixture]
         public class BrowseEvents
         {
             private FakeEventService eventService = null!;
@@ -528,6 +659,7 @@ public class EventsControllerTests
                             "Aarhus",
                             [new HostResponse(1, "Emil")],
                             5,
+                            EventStatus.Active,
                             1
                         )
                     ],

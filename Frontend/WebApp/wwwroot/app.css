@@ -44,7 +44,7 @@ Check app.css before adding CSS. The shared classes include:
 - Links: link, link-muted, link-primary, link.active,
   link.disabled
 - Buttons: btn, btn-primary, btn-secondary,
-  btn-outline, btn-ghost
+  btn-outline, btn-ghost, btn-glow
 - Surfaces: surface, surface-hover, card, card-body,
   card-header, card-footer
 - Forms: form-group, form-label, form-control,
@@ -650,6 +650,59 @@ p {
 .btn-ghost:hover {
     background-color: var(--color-surface-hover);
     color: var(--color-text);
+}
+
+/* Glow: gradient border that rotates on hover */
+@property --btn-glow-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.btn-glow {
+    color: var(--color-primary);
+    border: var(--border-width) solid transparent;
+    background:
+        linear-gradient(color-mix(in srgb, var(--color-background) 70%, transparent),
+                        color-mix(in srgb, var(--color-background) 70%, transparent)) padding-box,
+        conic-gradient(from var(--btn-glow-angle),
+                       var(--color-primary),
+                       var(--color-secondary-accent),
+                       var(--color-primary) 50%,
+                       var(--color-primary)) border-box;
+    transition:
+        color var(--transition-fast),
+        box-shadow var(--transition-fast),
+        transform var(--transition-fast);
+}
+
+.btn-glow:hover,
+.btn-glow:focus-visible {
+    color: var(--color-text);
+    box-shadow: 0 0 18px -4px color-mix(in srgb, var(--color-primary) 60%, transparent);
+    animation: btn-glow-spin 3s linear infinite;
+}
+
+.btn-glow:active {
+    transform: scale(0.97);
+    box-shadow: 0 0 24px -2px color-mix(in srgb, var(--color-secondary-accent) 55%, transparent);
+}
+
+@keyframes btn-glow-spin {
+    to {
+        --btn-glow-angle: 360deg;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-glow:hover,
+    .btn-glow:focus-visible {
+        animation: none;
+    }
+
+    .btn-glow:active {
+        transform: none;
+    }
 }
 
 .btn:disabled,

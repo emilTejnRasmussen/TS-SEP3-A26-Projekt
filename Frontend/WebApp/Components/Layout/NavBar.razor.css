@@ -43,6 +43,13 @@ nav.menu-open::before {
     display: none;
 }
 
+/* Links and buttons */
+nav ::deep .link,
+nav ::deep .btn {
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-medium);
+}
+
 nav > .page-container.flex-between {
     height: var(--navbar-height);
     padding-block: 0;

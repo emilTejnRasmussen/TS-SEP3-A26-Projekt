@@ -1,34 +1,41 @@
 using System.Net;
 using System.Text.Json;
+using DTO;
 
 namespace WebApp.Services;
 
-// StatusCode lets pages translate known errors (e.g. 409) into their own user-friendly text.
-public class ApiException(string message, HttpStatusCode? statusCode = null) : Exception(message)
+public class ApiException(
+    string message,
+    HttpStatusCode? statusCode = null,
+    string? code = null,
+    IReadOnlyDictionary<string, string[]>? errors = null) : Exception(message)
 {
     public HttpStatusCode? StatusCode { get; } = statusCode;
+    public string? Code { get; } = code;
+    public IReadOnlyDictionary<string, string[]>? Errors { get; } = errors;
 
     public static async Task ThrowIfFailedAsync(HttpResponseMessage response)
     {
         if (response.IsSuccessStatusCode) return;
 
         var body = await response.Content.ReadAsStringAsync();
-        throw new ApiException(ExtractMessage(body) ??
+        var error = TryParse(body);
+
+        throw new ApiException(
+            error?.Message ??
             $"Backend svarede {(int)response.StatusCode} {response.ReasonPhrase}" +
             (string.IsNullOrWhiteSpace(body) ? "" : $": {body}"),
-            response.StatusCode);
+            response.StatusCode,
+            error?.Code,
+            error?.Errors);
     }
 
-    // Backendens GlobalExceptionHandler svarer med { "error": "..." }.
-    private static string? ExtractMessage(string body)
+    private static ApiError? TryParse(string body)
     {
         try
         {
-            using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.ValueKind == JsonValueKind.Object &&
-                   doc.RootElement.TryGetProperty("error", out var error)
-                ? error.GetString()
-                : null;
+            var error = JsonSerializer.Deserialize<ApiError>(body, JsonSerializerOptions.Web);
+            return string.IsNullOrWhiteSpace(error?.Code) ? null : error;
         }
         catch (JsonException)
         {

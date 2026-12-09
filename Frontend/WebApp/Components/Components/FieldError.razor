@@ -1,0 +1,44 @@
+﻿@using System.Linq.Expressions
+@typeparam TValue
+@implements IDisposable
+
+@foreach (var message in Messages())
+{
+    <div class="validation-message">@message</div>
+}
+
+@code {
+    [CascadingParameter] private EditContext? CurrentEditContext { get; set; }
+
+    [Parameter, EditorRequired] public Expression<Func<TValue>> For { get; set; } = default!;
+
+    private EditContext? subscribedTo;
+    private FieldIdentifier field;
+
+    protected override void OnParametersSet()
+    {
+        if (CurrentEditContext is null)
+        {
+            throw new InvalidOperationException("FieldError skal stå inde i en EditForm.");
+        }
+
+        field = FieldIdentifier.Create(For);
+
+        if (!ReferenceEquals(subscribedTo, CurrentEditContext))
+        {
+            if (subscribedTo is not null) subscribedTo.OnValidationStateChanged -= OnValidationStateChanged;
+            subscribedTo = CurrentEditContext;
+            subscribedTo.OnValidationStateChanged += OnValidationStateChanged;
+        }
+    }
+
+    private IEnumerable<string> Messages() =>
+        CurrentEditContext!.GetValidationMessages(field).Select(code => ErrorMessages.ForField(field.FieldName, code));
+
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+
+    public void Dispose()
+    {
+        if (subscribedTo is not null) subscribedTo.OnValidationStateChanged -= OnValidationStateChanged;
+    }
+}

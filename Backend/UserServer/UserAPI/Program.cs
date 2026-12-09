@@ -1,4 +1,5 @@
 using Context;
+using DTO;
 using Entities;
 using GrpcClient;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,20 +28,30 @@ builder.Services.AddControllers()
     {
         options.InvalidModelStateResponseFactory = context =>
         {
-            var errors = context.ModelState.Values
-                .SelectMany(value => value.Errors)
-                .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
-                    ? "The request contains invalid data."
-                    : error.ErrorMessage);
+            var errors = context.ModelState
+                .Where(entry => entry.Value is { Errors.Count: > 0 })
+                .ToDictionary(
+                    entry => entry.Key,
+                    entry => entry.Value!.Errors
+                        .Select(error =>
+                            error.ErrorMessage.StartsWith("validation.",
+                                StringComparison.Ordinal)
+                                ? error.ErrorMessage
+                                : ErrorCodes.Invalid)
+                        .Distinct()
+                        .ToArray());
 
-            return new BadRequestObjectResult(new
-            {
-                error = string.Join("; ", errors.Distinct())
-            });
+            return new BadRequestObjectResult(new ApiError(
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.ValidationFailed,
+                "The request contains invalid data",
+                errors));
         };
     });
+
+
 builder.Services.AddOpenApi();
-builder.Services.AddDbContext<AppDbContext>(options => 
+builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 
@@ -57,23 +68,22 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
 
 builder.Services
-    .AddGrpcClient<Kin.Events.EventService.EventServiceClient>(
-        options =>
-        {
-            options.Address = new Uri(
-                builder.Configuration["Grpc:EventServer"]
-                ?? throw new InvalidOperationException(
-                    "EventServer address is missing."));
-        });
+    .AddGrpcClient<Kin.Events.EventService.EventServiceClient>(options =>
+    {
+        options.Address = new Uri(
+            builder.Configuration["Grpc:EventServer"]
+            ?? throw new InvalidOperationException(
+                "EventServer address is missing."));
+    });
 
 var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("JWT signing key is missing.");
+             ?? throw new InvalidOperationException("JWT signing key is missing.");
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"]
-    ?? throw new InvalidOperationException("JWT issuer is missing.");
+                ?? throw new InvalidOperationException("JWT issuer is missing.");
 
 var jwtAudience = builder.Configuration["Jwt:Audience"]
-    ?? throw new InvalidOperationException("JWT audience is missing.");
+                  ?? throw new InvalidOperationException("JWT audience is missing.");
 
 var keyBytes = Convert.FromBase64String(jwtKey);
 
@@ -115,12 +125,9 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/openapi/v1.json", "SEP3 User API");
-    });
-    
+
+    app.UseSwaggerUI(options => { options.SwaggerEndpoint("/openapi/v1.json", "SEP3 User API"); });
+
     using var scope = app.Services.CreateScope();
 
     var dbContext = scope.ServiceProvider
@@ -143,7 +150,8 @@ using (var scope = app.Services.CreateScope())
     }
     else
     {
-        app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
+        app.Logger.LogCritical("Could not connect to database {Database} on {Host}",
+            connection.Database,
             connection.DataSource);
     }
 }
@@ -154,10 +162,12 @@ app.UseHttpsRedirection();
 app.UseSerilogRequestLogging(options =>
 {
     options.GetLevel = (ctx, _, ex) =>
-        ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
-        : ctx.Request.Path.StartsWithSegments("/openapi") || ctx.Request.Path.StartsWithSegments("/swagger")
-            ? LogEventLevel.Debug
-            : LogEventLevel.Information;
+        ex != null || ctx.Response.StatusCode >= 500
+            ? LogEventLevel.Error
+            : ctx.Request.Path.StartsWithSegments("/openapi") ||
+              ctx.Request.Path.StartsWithSegments("/swagger")
+                ? LogEventLevel.Debug
+                : LogEventLevel.Information;
 });
 
 app.UseExceptionHandler();

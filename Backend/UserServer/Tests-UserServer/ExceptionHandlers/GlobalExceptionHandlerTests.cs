@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DTO;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Services.Exceptions;
@@ -79,17 +80,23 @@ public class GlobalExceptionHandlerTests
         {
             await HandleAsync(new InvalidCredentialsException());
 
-            var body = await ReadResponseBodyAsync();
-
-            using var json = JsonDocument.Parse(body);
-
-            var error = json.RootElement
-                .GetProperty("error")
-                .GetString();
+            using var json = JsonDocument.Parse(await ReadResponseBodyAsync());
 
             Assert.That(
-                error,
+                json.RootElement.GetProperty("message").GetString(),
                 Is.EqualTo("Invalid username or password"));
+        }
+
+        [Test]
+        public async Task ReturnsErrorCode()
+        {
+            await HandleAsync(new InvalidCredentialsException());
+
+            using var json = JsonDocument.Parse(await ReadResponseBodyAsync());
+
+            Assert.That(
+                json.RootElement.GetProperty("code").GetString(),
+                Is.EqualTo(ErrorCodes.InvalidCredentials));
         }
 
         [Test]
@@ -152,8 +159,12 @@ public class GlobalExceptionHandlerTests
                     Does.Not.Contain(internalMessage));
 
                 Assert.That(
-                    json.RootElement.GetProperty("error").GetString(),
+                    json.RootElement.GetProperty("message").GetString(),
                     Is.EqualTo("An unexpected error occurred"));
+
+                Assert.That(
+                    json.RootElement.GetProperty("code").GetString(),
+                    Is.EqualTo(ErrorCodes.UnexpectedError));
             });
         }
     }
@@ -161,6 +172,33 @@ public class GlobalExceptionHandlerTests
     [TestFixture]
     public class GivenEventServerFailure : TestContext
     {
+        [TestCase(StatusCode.Unavailable, ErrorCodes.ServerUnavailable)]
+        [TestCase(StatusCode.DeadlineExceeded, ErrorCodes.ServerTimeout)]
+        [TestCase(StatusCode.NotFound, ErrorCodes.EventNotFound)]
+        [TestCase(StatusCode.InvalidArgument, ErrorCodes.EventInvalid)]
+        [TestCase(StatusCode.FailedPrecondition, ErrorCodes.EventConflict)]
+        [TestCase(StatusCode.Internal, ErrorCodes.ServerError)]
+        public async Task ReturnsCodeFromGrpcStatus(StatusCode grpcStatus, string expectedCode)
+        {
+            await HandleAsync(new RpcException(new Status(grpcStatus, "EventServer failure")));
+
+            using var json = JsonDocument.Parse(await ReadResponseBodyAsync());
+
+            Assert.That(json.RootElement.GetProperty("code").GetString(), Is.EqualTo(expectedCode));
+        }
+
+        [Test]
+        public async Task PrefersCodeFromEventServerTrailer()
+        {
+            var trailers = new Metadata { { "error-code", ErrorCodes.EventNotFound } };
+
+            await HandleAsync(new RpcException(new Status(StatusCode.FailedPrecondition, "Event is full"), trailers));
+
+            using var json = JsonDocument.Parse(await ReadResponseBodyAsync());
+
+            Assert.That(json.RootElement.GetProperty("code").GetString(), Is.EqualTo(ErrorCodes.EventNotFound));
+        }
+
         [TestCase(
             StatusCode.Unavailable,
             StatusCodes.Status503ServiceUnavailable)]
@@ -190,7 +228,7 @@ public class GlobalExceptionHandlerTests
                     Is.EqualTo(expectedHttpStatus));
             });
         }
-
+        
         [Test]
         public async Task DoesNotExposeInternalServerDetails()
         {

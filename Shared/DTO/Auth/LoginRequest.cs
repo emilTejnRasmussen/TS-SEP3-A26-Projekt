@@ -5,10 +5,10 @@ namespace DTO.Auth;
 // Klasse med set, så Blazor-formularer kan binde direkte til felterne.
 public class LoginRequest
 {
-    [Required(ErrorMessage = "Email er påkrævet")]
-    [EmailAddress(ErrorMessage = "Ugyldig email")]
+    [Required(ErrorMessage = ErrorCodes.Required)]
+    [EmailAddress(ErrorMessage = ErrorCodes.InvalidEmail)]
     public string Email { get; set; } = "";
 
-    [Required(ErrorMessage = "Password er påkrævet")]
+    [Required(ErrorMessage = ErrorCodes.Required)]
     public string Password { get; set; } = "";
 }

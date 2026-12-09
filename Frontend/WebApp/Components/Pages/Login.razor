@@ -23,7 +23,7 @@
                         <InputText id="login-email" class="form-control" type="email" inputmode="email"
                                    autocomplete="username" autocapitalize="none" spellcheck="false"
                                    placeholder="din@mail.dk" aria-required="true" @bind-Value="request.Email" />
-                        <ValidationMessage For="() => request.Email" />
+                        <FieldError For="() => request.Email" />
                     </div>
 
                     <div class="form-group">
@@ -31,7 +31,7 @@
                         <InputText id="login-password" class="form-control" type="password"
                                    autocomplete="current-password" placeholder="Din adgangskode"
                                    aria-required="true" @bind-Value="request.Password" />
-                        <ValidationMessage For="() => request.Password" />
+                        <FieldError For="() => request.Password" />
                     </div>
 
                     @if (error is not null)
@@ -79,8 +79,10 @@
         }
         catch (Exception e)
         {
-            Logger.LogError(e, "Login failed");
-            error = "Der opstod en uventet fejl. Prøv igen om lidt.";
+            if (!ErrorMessages.IsExpected(e))
+                Logger.LogError(e, "Login failed");
+
+            error = ErrorMessages.For(e);
         }
         finally
         {

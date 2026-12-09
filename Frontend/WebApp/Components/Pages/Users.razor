@@ -56,7 +56,7 @@ else
         }
         catch (Exception e)
         {
-            error = $"Kunne ikke hente brugere: {e.Message}";
+            error = ErrorMessages.For(e);
         }
     }
 }

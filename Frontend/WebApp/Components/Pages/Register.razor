@@ -20,21 +20,21 @@
                 <label class="form-label" for="register-name">Navn</label>
                 <InputText id="register-name" class="form-control" placeholder="Dit navn"
                            autocomplete="name" @bind-Value="request.Name" />
-                <ValidationMessage For="() => request.Name" />
+                <FieldError For="() => request.Name" />
             </div>
 
             <div class="form-group">
                 <label class="form-label" for="register-email">E-mail</label>
                 <InputText id="register-email" class="form-control" type="email" placeholder="din@mail.dk"
                            autocomplete="email" @bind-Value="request.Email" />
-                <ValidationMessage For="() => request.Email" />
+                <FieldError For="() => request.Email" />
             </div>
 
             <div class="form-group">
                 <label class="form-label" for="register-password">Adgangskode</label>
                 <InputText id="register-password" class="form-control" type="password" placeholder="Mindst 8 tegn"
                            autocomplete="new-password" @bind-Value="request.Password" />
-                <ValidationMessage For="() => request.Password" />
+                <FieldError For="() => request.Password" />
             </div>
 
             <div class="form-group">
@@ -76,22 +76,9 @@
             await AuthService.RegisterAsync(request);
             Navigation.NavigateTo(AuthNavigationHelper.GetSafeReturnUrl(ReturnUrl));
         }
-        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
+        catch (Exception e)
         {
-            error = "E-mailen er allerede i brug. Log ind, eller brug en anden e-mail.";
-        }
-        catch (ApiException)
-        {
-            // Backendens tekst er teknisk og på engelsk, så den vises ikke direkte for brugeren.
-            error = "Kunne ikke oprette konto. Tjek dine oplysninger og prøv igen.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "Serveren svarer ikke lige nu. Prøv igen om lidt.";
-        }
-        catch (Exception)
-        {
-            error = "Noget gik galt. Prøv igen.";
+            error = ErrorMessages.For(e);
         }
         finally
         {

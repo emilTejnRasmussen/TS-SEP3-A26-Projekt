@@ -1,4 +1,5 @@
 @page "/login"
+@layout AuthLayout
 @using WebApp.Components.Components
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
@@ -6,56 +7,50 @@
 
 <PageTitle>Log ind</PageTitle>
 
-<section class="login-page hero-page flex-center" lang="da" aria-labelledby="login-heading">
-    <div class="page-container flex-center">
-        <div class="surface login-card">
-            <header class="section-header">
-                <h1 id="login-heading">Velkommen tilbage</h1>
-                <p class="text-muted">Log ind for at finde noget at lave og nogen at dele det med.</p>
-            </header>
+<header class="section-header">
+    <h1>Velkommen tilbage</h1>
+    <p class="text-muted">Log ind for at finde noget at lave og nogen at dele det med.</p>
+</header>
 
-            <EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="login" novalidate>
-                <DataAnnotationsValidator />
+<EditForm Model="request" OnValidSubmit="SubmitAsync" FormName="login" novalidate>
+    <DataAnnotationsValidator />
 
-                <fieldset class="form" disabled="@isSubmitting" aria-busy="@isSubmitting">
-                    <div class="form-group">
-                        <label class="form-label" for="login-email">E-mail</label>
-                        <InputText id="login-email" class="form-control" type="email" inputmode="email"
-                                   autocomplete="username" autocapitalize="none" spellcheck="false"
-                                   placeholder="din@mail.dk" aria-required="true" @bind-Value="request.Email" />
-                        <ValidationMessage For="() => request.Email" />
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label" for="login-password">Adgangskode</label>
-                        <InputText id="login-password" class="form-control" type="password"
-                                   autocomplete="current-password" placeholder="Din adgangskode"
-                                   aria-required="true" @bind-Value="request.Password" />
-                        <ValidationMessage For="() => request.Password" />
-                    </div>
-
-                    @if (error is not null)
-                    {
-                        <div class="validation-message" role="alert">
-                            @error
-                        </div>
-                    }
-
-                    <button class="btn btn-glow w-full" type="submit" disabled="@isSubmitting">
-                        <span role="status">@(isSubmitting ? "Logger ind..." : "Log ind")</span>
-                    </button>
-                </fieldset>
-            </EditForm>
-
-            <p class="login-registration text-muted text-small text-center">
-                Har du ikke en konto?
-                <a class="link link-primary" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">
-                    Opret bruger
-                </a>
-            </p>
+    <fieldset class="form" disabled="@isSubmitting" aria-busy="@isSubmitting">
+        <div class="form-group">
+            <label class="form-label" for="login-email">E-mail</label>
+            <InputText id="login-email" class="form-control" type="email" inputmode="email"
+                       autocomplete="username" autocapitalize="none" spellcheck="false"
+                       placeholder="din@mail.dk" aria-required="true" @bind-Value="request.Email" />
+            <ValidationMessage For="() => request.Email" />
         </div>
-    </div>
-</section>
+
+        <div class="form-group">
+            <label class="form-label" for="login-password">Adgangskode</label>
+            <InputText id="login-password" class="form-control" type="password"
+                       autocomplete="current-password" placeholder="Din adgangskode"
+                       aria-required="true" @bind-Value="request.Password" />
+            <ValidationMessage For="() => request.Password" />
+        </div>
+
+        @if (error is not null)
+        {
+            <div class="validation-message" role="alert">
+                @error
+            </div>
+        }
+
+        <button class="btn btn-glow w-full" type="submit" disabled="@isSubmitting">
+            <span role="status">@(isSubmitting ? "Logger ind..." : "Log ind")</span>
+        </button>
+    </fieldset>
+</EditForm>
+
+<p class="login-registration text-muted text-small text-center">
+    Har du ikke en konto?
+    <a class="link link-primary" href="@AuthNavigationHelper.GetRegisterUrl(ReturnUrl)">
+        Opret bruger
+    </a>
+</p>
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]

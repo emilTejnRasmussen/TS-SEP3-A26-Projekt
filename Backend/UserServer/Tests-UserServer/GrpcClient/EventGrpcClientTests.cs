@@ -23,7 +23,8 @@ public class EventGrpcClientTests
             }
 
             protected static Proto.EventOverviewResponse CreateEvent(
-                long id)
+                long id,
+                Proto.EventStatus status = Proto.EventStatus.Active)
             {
                 return new Proto.EventOverviewResponse
                 {
@@ -31,7 +32,8 @@ public class EventGrpcClientTests
                     Title = $"Event {id}",
                     ShortDescription = "Short description",
                     Location = "Aarhus",
-                    DateTime = "2030-01-01T12:00:00"
+                    DateTime = "2030-01-01T12:00:00",
+                    Status = status
                 };
             }
         }
@@ -138,6 +140,18 @@ public class EventGrpcClientTests
             }
 
             [Test]
+            public async Task MapsCancelledEventStatus()
+            {
+                source.Status = Proto.EventStatus.Cancelled;
+
+                var result = await eventClient.GetManyAsync(1L);
+
+                Assert.That(
+                    result.Single().Status,
+                    Is.EqualTo(EventStatus.Cancelled));
+            }
+            
+            [Test]
             public async Task MapsAllEventProperties()
             {
                 var result = await eventClient.GetManyAsync();
@@ -160,6 +174,10 @@ public class EventGrpcClientTests
                     Assert.That(
                         mapped.Location,
                         Is.EqualTo(source.Location));
+                    
+                    Assert.That(
+                        mapped.Status,
+                        Is.EqualTo(EventStatus.Active));
 
                     Assert.That(
                         mapped.DateTime,
@@ -168,6 +186,8 @@ public class EventGrpcClientTests
                 });
             }
         }
+        
+        
 
         [TestFixture]
         public class GivenMultipleEvents : TestContext
@@ -363,6 +383,123 @@ public class EventGrpcClientTests
                     new EventBrowseRequest()));
 
                 Assert.That(exception, Is.SameAs(failure));
+            }
+        }
+    }
+
+    public class CancelEventAsync
+    {
+        public abstract class TestContext
+        {
+            protected FakeEventServiceClient grpcClient = null!;
+            protected EventGrpcClient eventClient = null!;
+
+            [SetUp]
+            public void SetUp()
+            {
+                grpcClient = new FakeEventServiceClient();
+                eventClient = new EventGrpcClient(grpcClient);
+
+                grpcClient.CancelResponse = new Proto.EventResponse
+                {
+                    Id = 17L,
+                    Title = "Test event",
+                    ShortDescription = "Short description",
+                    LongDescription = "Long description",
+                    Location = "Aarhus",
+                    MaxParticipants = 10,
+                    DateTime = "2030-01-01T18:00:00",
+                    Status = Proto.EventStatus.Cancelled
+                };
+
+                grpcClient.CancelResponse.HostIds.AddRange(
+                    new long[] { 1L, 2L });
+            }
+        }
+
+        [TestFixture]
+        public class GivenValidRequest : TestContext
+        {
+            [TestCase(17L, 1L)]
+            [TestCase(42L, 2L)]
+            [TestCase(long.MaxValue, long.MaxValue)]
+            public async Task MapsRequestCorrectly(
+                long eventId,
+                long userId)
+            {
+                await eventClient.CancelEventAsync(eventId, userId);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(
+                        grpcClient.LastCancelRequest?.EventId,
+                        Is.EqualTo(eventId));
+
+                    Assert.That(
+                        grpcClient.LastCancelRequest?.UserId,
+                        Is.EqualTo(userId));
+
+                    Assert.That(
+                        grpcClient.CancelCalls,
+                        Is.EqualTo(1));
+                });
+            }
+
+            [Test]
+            public async Task MapsAllEventProperties()
+            {
+                var source = grpcClient.CancelResponse;
+
+                var result = await eventClient.CancelEventAsync(17L, 1L);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(result.Id, Is.EqualTo(source.Id));
+
+                    Assert.That(result.Title, Is.EqualTo(source.Title));
+
+                    Assert.That(result.ShortDescription, Is.EqualTo(source.ShortDescription));
+
+                    Assert.That(result.LongDescription, Is.EqualTo(source.LongDescription));
+
+                    Assert.That(result.Location, Is.EqualTo(source.Location));
+
+                    Assert.That(result.MaxParticipants, Is.EqualTo(source.MaxParticipants));
+
+                    Assert.That(result.DateTime,
+                        Is.EqualTo(new DateTime(2030, 1, 1, 18, 0, 0)));
+
+                    Assert.That(result.HostIds, Is.EquivalentTo(source.HostIds));
+
+                    Assert.That(result.Status, Is.EqualTo(EventStatus.Cancelled));
+                });
+            }
+        }
+
+        [TestFixture]
+        public class GivenGrpcFailure : TestContext
+        {
+            [TestCase(StatusCode.NotFound)]
+            [TestCase(StatusCode.PermissionDenied)]
+            [TestCase(StatusCode.FailedPrecondition)]
+            [TestCase(StatusCode.InvalidArgument)]
+            [TestCase(StatusCode.Unavailable)]
+            [TestCase(StatusCode.Internal)]
+            [TestCase(StatusCode.DeadlineExceeded)]
+            public void PropagatesGrpcException(StatusCode statusCode)
+            {
+                var failure = new RpcException(new Status(statusCode, "EventServer failure"));
+
+                grpcClient.Failure = failure;
+
+                var exception = Assert.ThrowsAsync<RpcException>(async () => await eventClient.CancelEventAsync(17L, 1L));
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(exception, Is.SameAs(failure));
+
+                    Assert.That(exception?.StatusCode, Is.EqualTo(statusCode));
+                });
             }
         }
     }

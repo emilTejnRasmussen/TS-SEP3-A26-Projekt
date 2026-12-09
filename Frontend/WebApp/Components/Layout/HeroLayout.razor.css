@@ -3,7 +3,7 @@
     inset: 0;
     z-index: -1;
     background:
-        linear-gradient(180deg, rgb(10 15 31 / 45%) 0%, rgb(10 15 31 / 85%) 100%),
-        url("/assets/hero-background.png") center / cover no-repeat,
+        linear-gradient(180deg, transparent, var(--color-background)),
+        url("/assets/hero-background.png") center top / cover no-repeat,
         var(--color-background);
 }

@@ -28,15 +28,15 @@ public class EventServiceTests
                     userRepository);
             }
 
-            protected static EventOverviewResponse CreateEvent(
-                long id)
+            protected static EventOverviewResponse CreateEvent(long id)
             {
                 return new EventOverviewResponse(
                     id,
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    new DateTime(2030, 1, 1, 12, 0, 0)
+                    new DateTime(2030, 1, 1, 12, 0, 0),
+                    EventStatus.Active
                 );
             }
         }

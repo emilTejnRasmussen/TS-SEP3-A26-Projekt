@@ -32,7 +32,8 @@ public class EventsControllerTests
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    new DateTime(2030, 1, 1, 12, 0, 0)
+                    new DateTime(2030, 1, 1, 12, 0, 0),
+                    EventStatus.Active
                 );
             }
         }
@@ -264,7 +265,8 @@ public class EventsControllerTests
                     $"Event {id}",
                     "Short description",
                     "Aarhus",
-                    dateTime
+                    dateTime,
+                    EventStatus.Active
                 );
             }
         }
@@ -528,6 +530,7 @@ public class EventsControllerTests
                             "Aarhus",
                             [new HostResponse(1, "Emil")],
                             5,
+                            EventStatus.Active,
                             1
                         )
                     ],

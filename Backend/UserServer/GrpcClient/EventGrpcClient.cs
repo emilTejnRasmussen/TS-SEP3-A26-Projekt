@@ -22,16 +22,7 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
 
         var response = await client.CreateEventAsync(grpcRequest);
 
-        return new EventResponse(
-            response.Id,
-            response.Title,
-            response.ShortDescription,
-            response.LongDescription,
-            response.Location,
-            response.MaxParticipants,
-            DateTime.Parse(response.DateTime, CultureInfo.InvariantCulture),
-            [.. response.HostIds]
-        );
+        return ToEventResponse(response);
     }
 
     public Task<EventResponse> GetEventByIdAsync(long id)
@@ -41,7 +32,7 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
 
     public async Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null)
     {
-        var request = new Kin.Events.GetManyEventsRequest();
+        var request = new Proto.GetManyEventsRequest();
 
         if (hostId.HasValue)
         {
@@ -56,12 +47,14 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
                 e.Title,
                 e.ShortDescription,
                 e.Location,
-                DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture)
+                DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture),
+                EventStatusMapper.FromProto(e.Status)
             ))
             .ToList();
     }
-    
-    public async Task<Proto.BrowseEventsResponse> BrowseEventsAsync(EventBrowseRequest request)
+
+    public async Task<Proto.BrowseEventsResponse> BrowseEventsAsync(
+        EventBrowseRequest request)
     {
         var grpcRequest = new Proto.BrowseEventsRequest
         {
@@ -87,5 +80,33 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
         }
 
         return await client.BrowseEventsAsync(grpcRequest);
+    }
+
+    public async Task<EventResponse> CancelEventAsync(long eventId, long userId)
+    {
+        var request = new Proto.CancelEventRequest
+        {
+            EventId = eventId,
+            UserId = userId
+        };
+
+        var response = await client.CancelEventAsync(request);
+
+        return ToEventResponse(response);
+    }
+
+    private static EventResponse ToEventResponse(Proto.EventResponse response)
+    {
+        return new EventResponse(
+            response.Id,
+            response.Title,
+            response.ShortDescription,
+            response.LongDescription,
+            response.Location,
+            response.MaxParticipants,
+            DateTime.Parse(response.DateTime, CultureInfo.InvariantCulture),
+            [.. response.HostIds],
+            EventStatusMapper.FromProto(response.Status)
+        );
     }
 }

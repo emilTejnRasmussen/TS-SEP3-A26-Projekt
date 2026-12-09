@@ -1,6 +1,8 @@
 package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.exceptions.EventNotFoundException;
+import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.specifications.EventSpecifications;
 import jakarta.validation.ConstraintViolation;
@@ -52,7 +54,7 @@ public class EventService {
 
     public List<Event> getManyEvents(Long hostId) {
         if (hostId == null) {
-            return eventRepository.findAll();
+            return eventRepository.findAll(EventSpecifications.active());
         }
 
         return eventRepository.findByHostIdsContaining(hostId);
@@ -66,7 +68,9 @@ public class EventService {
             LocalDateTime startsAfter,
             LocalDateTime startsBefore
     ) {
-        Specification<Event> spec = EventSpecifications.upcoming(LocalDateTime.now());
+        Specification<Event> spec = EventSpecifications
+                .upcoming(LocalDateTime.now())
+                .and(EventSpecifications.active());
 
         if (maxParticipants != null) {
             spec = spec.and(EventSpecifications.maxParticipants(maxParticipants));
@@ -92,5 +96,21 @@ public class EventService {
         events.forEach(Event::initializeHostIds);
 
         return events;
+    }
+
+    @Transactional
+    public Event cancelEvent(Long eventId, Long userId) {
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new EventNotFoundException(eventId));
+
+        if (!event.getHostIds().contains(userId)) {
+            throw new ForbiddenOperationException("Only event hosts can cancel an event");
+        }
+
+        event.cancel();
+
+        log.info("Event cancelled. Event ID: {}, User ID: {}", eventId, userId);
+
+        return event;
     }
 }

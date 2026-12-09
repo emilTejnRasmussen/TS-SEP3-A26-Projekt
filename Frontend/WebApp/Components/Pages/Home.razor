@@ -24,54 +24,53 @@
     }
     else
     {
-        <div class="flex-column gap-lg">
-            <section class="flex-column gap-md" aria-labelledby="tonight-heading">
-                <div class="flex-between align-center">
-                    <h2 id="tonight-heading" class="section-title">I aften</h2>
-                    <a class="link-muted" href="/events">Se alle →</a>
-                </div>
-
-                @if (tonight.Count == 0)
-                {
-                    <div class="surface card-body flex-column align-start gap-md">
-                        <p class="text-muted">Ingen events i aften.</p>
-                        <AuthorizeView>
-                            <Authorized>
-                                <a class="btn btn-primary" href="/events/create">Opret event</a>
-                            </Authorized>
-                            <NotAuthorized>
-                                <a class="btn btn-secondary" href="/login">Log ind for at oprette et event</a>
-                            </NotAuthorized>
-                        </AuthorizeView>
-                    </div>
-                }
-                else
-                {
-                    <div class="grid grid-4">
-                        @foreach (var ev in tonight)
-                        {
-                            <EventBrowseCard @key="ev.Id" Event="ev" />
-                        }
-                    </div>
-                }
-            </section>
-
-            @if (smallGroups.Count > 0)
-            {
-                <section class="flex-column gap-md" aria-labelledby="small-groups-heading">
+        <div class="home-layout">
+            <div class="flex-column gap-2xl">
+                <section class="flex-column gap-md" aria-labelledby="tonight-heading">
                     <div class="flex-between align-center">
-                        <h2 id="small-groups-heading" class="section-title">Små grupper</h2>
+                        <h2 id="tonight-heading" class="section-title">I aften</h2>
                         <a class="link-muted" href="/events">Se alle →</a>
                     </div>
 
-                    <div class="grid grid-4">
-                        @foreach (var ev in smallGroups)
+                    @if (tonight.Count == 0)
+                    {
+                        <div class="surface card-body flex-column align-start gap-md">
+                            <p class="text-muted">Ingen events i aften.</p>
+                            <AuthorizeView>
+                                <Authorized>
+                                    <a class="btn btn-primary" href="/events/create">Opret event</a>
+                                </Authorized>
+                                <NotAuthorized>
+                                    <a class="btn btn-secondary" href="/login">Log ind for at oprette et event</a>
+                                </NotAuthorized>
+                            </AuthorizeView>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="grid grid-4">
+                            @foreach (var ev in tonight)
+                            {
+                                <EventBrowseCard @key="ev.Id" Event="ev" />
+                            }
+                        </div>
+                    }
+                </section>
+
+                @if (smallGroups.Count > 0 || otherDays.Count > 0)
+                {
+                    <div class="grid grid-2">
+                        @if (smallGroups.Count > 0)
                         {
-                            <EventBrowseCard @key="ev.Id" Event="ev" />
+                            @EventSection("small-groups-heading", "Små grupper", smallGroups)
+                        }
+                        @if (otherDays.Count > 0)
+                        {
+                            @EventSection("other-days-heading", "Andre dage", otherDays)
                         }
                     </div>
-                </section>
-            }
+                }
+            </div>
         </div>
     }
 </div>
@@ -81,6 +80,7 @@
 
     private List<EventBrowseItem> tonight = [];
     private List<EventBrowseItem> smallGroups = [];
+    private List<EventBrowseItem> otherDays = [];
 
     private bool isLoading;
     private string? error;
@@ -98,11 +98,12 @@
             // "I aften" = from 17:00, or from now if it's already later, until midnight
             var now = DateTime.Now;
             var tonightStart = DateTime.Today.AddHours(17);
+            var tomorrow = DateTime.Today.AddDays(1);
 
             var tonightTask = EventService.BrowseAsync(new EventBrowseRequest
             {
                 StartsAfter = now > tonightStart ? now : tonightStart,
-                StartsBefore = DateTime.Today.AddDays(1),
+                StartsBefore = tomorrow,
                 Size = 4
             });
 
@@ -112,10 +113,17 @@
                 Size = 4
             });
 
-            await Task.WhenAll(tonightTask, smallGroupsTask);
+            var otherDaysTask = EventService.BrowseAsync(new EventBrowseRequest
+            {
+                StartsAfter = tomorrow,
+                Size = 4
+            });
+
+            await Task.WhenAll(tonightTask, smallGroupsTask, otherDaysTask);
 
             tonight = tonightTask.Result.Events;
             smallGroups = smallGroupsTask.Result.Events;
+            otherDays = otherDaysTask.Result.Events;
         }
         catch (Exception e)
         {
@@ -126,6 +134,21 @@
             isLoading = false;
         }
     }
+
+    private RenderFragment EventSection(string headingId, string title, List<EventBrowseItem> events) =>
+        @<section class="flex-column gap-md" aria-labelledby="@headingId">
+            <div class="flex-between align-center">
+                <h2 id="@headingId" class="section-title">@title</h2>
+                <a class="link-muted" href="/events">Se alle →</a>
+            </div>
+
+            <div class="grid grid-2">
+                @foreach (var ev in events)
+                {
+                    <EventBrowseCard @key="ev.Id" Event="ev" />
+                }
+            </div>
+        </section>;
 
     private string ToMessage(Exception e)
     {

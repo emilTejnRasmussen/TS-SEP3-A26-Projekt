@@ -36,8 +36,8 @@ Check app.css before adding CSS. The shared classes include:
   flex-wrap, flex-1
 - Alignment: align-center, align-start, align-end,
   align-stretch, justify-center, justify-end
-- Spacing: gap-xs, gap-sm, gap-md, gap-lg, gap-xl
-- Grid: grid, grid-2, grid-3, grid-4
+- Spacing: gap-xs, gap-sm, gap-md, gap-lg, gap-xl, gap-2xl
+- Grid: grid, grid-2, grid-3, grid-4, event-grid
 - Sizing: w-full, max-width
 - Typography: text-muted, text-primary, text-accent,
   text-small, text-xs, text-center, text-left, text-right
@@ -50,7 +50,7 @@ Check app.css before adding CSS. The shared classes include:
 - Forms: form-group, form-label, form-control,
   form-check, form-check-input
 - Badges: badge, badge-primary, badge-accent,
-  badge-neutral, badge-success
+  badge-neutral, badge-success, badge-warning
 - Borders: divider, border, border-top, border-bottom
 - Other: rounded, rounded-full, shadow, sticky, relative,
   hide-mobile, show-mobile
@@ -136,6 +136,7 @@ END OF AI DESIGN INSTRUCTIONS
     --color-border: #27324D;
     --color-error: #FF6B5B;
     --color-success: #B6F23D;
+    --color-warning: #FFB547;
 
     /* Typography */
     --font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -454,6 +455,10 @@ p {
     gap: var(--spacing-xl);
 }
 
+.gap-2xl {
+    gap: var(--spacing-2xl);
+}
+
 /* Grid */
 
 .grid {
@@ -471,6 +476,10 @@ p {
 
 .grid-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.event-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
 /* Sizing and positioning */
@@ -754,6 +763,12 @@ textarea.form-control {
 .badge-success {
     color: var(--color-secondary-accent);
     background-color: rgb(182 242 61 / 12%);
+}
+
+.badge-warning {
+    color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text-muted));
+    background-color: rgb(255 181 71 / 7%);
+    border: var(--border-width) solid rgb(255 181 71 / 22%);
 }
 
 

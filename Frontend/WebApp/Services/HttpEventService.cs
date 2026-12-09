@@ -13,6 +13,14 @@ public class HttpEventService(HttpClient client) : IEventService
         return (await response.Content.ReadFromJsonAsync<EventResponse>())!;
     }
 
+    public async Task<EventResponse> CancelAsync(long eventId)
+    {
+        using var response = await client.PostAsync(ApiEndpoints.CancelEvent(eventId), content: null);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<EventResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke det opdaterede event.");
+    }
+
     public async Task<MyEventsResponse> GetMyEventsAsync()
     {
         using var response = await client.GetAsync(ApiEndpoints.MyEvents);

@@ -1,14 +1,14 @@
 @using System.Globalization
 
-<a href="@($"/events/{Id}")" class="link card surface-hover flex-column event-card @(IsPast ? "completed" : null)"
-   aria-label="@($"Se eventet {Title}{(IsPast ? " (afsluttet)" : "")}")">
+<a href="@($"/events/{Id}")" class="link card surface-hover flex-column event-card @(IsCancelled ? "cancelled" : IsCompleted ? "completed" : null)"
+   aria-label="@($"Se eventet {Title}{(IsCancelled ? " (aflyst)" : IsCompleted ? " (afsluttet)" : "")}")">
     <div class="event-card-image" aria-hidden="true"></div>
 
     <div class="card-body flex-column flex-1 gap-sm">
-        @if (IsPast || IsFullyBooked)
+        @if (IsCancelled || IsCompleted || IsFullyBooked)
         {
             <div>
-                <span class="badge badge-neutral">@(IsPast ? "Afsluttet" : "Fuldt booket")</span>
+                <span class="badge badge-neutral">@(IsCancelled ? "Aflyst" : IsCompleted ? "Afsluttet" : "Fuldt booket")</span>
             </div>
         }
 
@@ -28,7 +28,7 @@
             {
                 <span class="text-muted"><i class="bi bi-geo-alt" aria-hidden="true"></i> @Location</span>
             }
-            @if (AvailableSpots is not null && !IsFullyBooked)
+            @if (!IsCancelled && AvailableSpots is not null && !IsFullyBooked)
             {
                 <span class="text-accent"><i class="bi bi-people" aria-hidden="true"></i> @SpotsText</span>
             }
@@ -44,6 +44,7 @@
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string ShortDescription { get; set; } = "";
     [Parameter, EditorRequired] public DateTime DateTime { get; set; }
+    [Parameter, EditorRequired] public EventStatus Status { get; set; }
 
 // Optional: only shown when the page passes them in
     [Parameter] public string? HostName { get; set; }
@@ -51,6 +52,9 @@
     [Parameter] public int? AvailableSpots { get; set; }
     [Parameter] public bool IsFullyBooked { get; set; }
     [Parameter] public bool IsPast { get; set; }
+
+    private bool IsCancelled => Status == EventStatus.Cancelled;
+    private bool IsCompleted => !IsCancelled && (IsPast || DateTime < System.DateTime.Now);
 
     private string FriendlyDate
     {

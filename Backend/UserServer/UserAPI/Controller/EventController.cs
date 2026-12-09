@@ -57,4 +57,15 @@ public class EventsController(IEventService eventService) : ApiControllerBase
 
         return Ok(response);
     }
+    
+    [Authorize]
+    [HttpPost("{eventId:long}/cancel-event")]
+    public async Task<IActionResult> CancelEvent([FromRoute] long eventId)
+    {
+        var userId = User.GetUserId();
+
+        var response = await eventService.CancelEventAsync(eventId, userId);
+
+        return Ok(response);
+    }
 }

@@ -23,8 +23,13 @@
 .tone-6 { --tone: #EC4899; }
 .tone-7 { --tone: #22C55E; }
 
-.completed .event-card-image {
+.completed .event-card-image,
+.cancelled .event-card-image {
     background: var(--color-surface-hover);
+}
+
+.cancelled .event-card-title {
+    color: var(--color-text-muted);
 }
 
 /* Status pill */

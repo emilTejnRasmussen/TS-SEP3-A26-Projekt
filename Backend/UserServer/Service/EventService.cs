@@ -67,6 +67,7 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
                 e.Location,
                 hosts,
                 e.AvailableSpots,
+                EventStatusMapper.FromProto(e.Status),
                 e.HasPrimaryHostId ? e.PrimaryHostId : null
             ));
         }
@@ -79,7 +80,12 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
             response.TotalPages
         );
     }
-    
+
+    public Task<EventResponse> CancelEventAsync(long eventId, long userId)
+    {
+        return eventClient.CancelEventAsync(eventId, userId);
+    }
+
     public async Task<MyEventsResponse> GetMyEventsAsync(long userId)
     {
         var events = await GetManyAsync(userId);

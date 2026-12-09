@@ -12,10 +12,15 @@
     <header class="section-header flex-between flex-wrap gap-md">
         <div>
             <h1>Oprettede events</h1>
-            <p class="text-muted">Se dine kommende og tidligere events.</p>
+            <p class="text-muted">Se dine kommende, aflyste og tidligere events.</p>
         </div>
         <a class="btn btn-primary" href="/events/create">Opret event</a>
     </header>
+
+    @if (cancellationSuccess is not null)
+    {
+        <p role="status">@cancellationSuccess</p>
+    }
 
     @if (isLoading)
     {
@@ -32,20 +37,47 @@
     {
         <section class="section" aria-labelledby="upcoming-events-heading">
             <h2 id="upcoming-events-heading" class="section-header">Kommende events</h2>
-            @if (events.UpcomingEvents.Count == 0)
+            @if (upcomingEvents.Count == 0)
             {
                 <p class="text-muted">Du har ingen kommende events.</p>
             }
             else
             {
                 <div class="grid event-grid">
-                    @foreach (var ev in events.UpcomingEvents)
+                    @foreach (var ev in upcomingEvents)
+                    {
+                        <div @key="ev.Id" class="flex-column gap-sm">
+                            <EventCard Id="ev.Id"
+                                       Title="@ev.Title"
+                                       ShortDescription="@ev.ShortDescription"
+                                       DateTime="ev.DateTime"
+                                       Status="ev.Status"
+                                       Location="@ev.Location" />
+                            <EventCancellationButton EventId="ev.Id" Title="@ev.Title" StartsAt="ev.DateTime"
+                                                     Status="ev.Status" OnCancelled="HandleCancelled" />
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="section" aria-labelledby="cancelled-events-heading">
+            <h2 id="cancelled-events-heading" class="section-header">Aflyste events</h2>
+            @if (cancelledEvents.Count == 0)
+            {
+                <p class="text-muted">Du har ingen aflyste events.</p>
+            }
+            else
+            {
+                <div class="grid event-grid">
+                    @foreach (var ev in cancelledEvents)
                     {
                         <EventCard @key="ev.Id"
                                    Id="ev.Id"
                                    Title="@ev.Title"
                                    ShortDescription="@ev.ShortDescription"
                                    DateTime="ev.DateTime"
+                                   Status="ev.Status"
                                    Location="@ev.Location" />
                     }
                 </div>
@@ -54,20 +86,21 @@
 
         <section class="section" aria-labelledby="past-events-heading">
             <h2 id="past-events-heading" class="section-header">Tidligere events</h2>
-            @if (events.PastEvents.Count == 0)
+            @if (pastEvents.Count == 0)
             {
                 <p class="text-muted">Du har ingen tidligere events.</p>
             }
             else
             {
                 <div class="grid event-grid">
-                    @foreach (var ev in events.PastEvents)
+                    @foreach (var ev in pastEvents)
                     {
                         <EventCard @key="ev.Id"
                                    Id="ev.Id"
                                    Title="@ev.Title"
                                    ShortDescription="@ev.ShortDescription"
                                    DateTime="ev.DateTime"
+                                   Status="ev.Status"
                                    Location="@ev.Location"
                                    IsPast="true"/>
                     }
@@ -79,7 +112,11 @@
 
 @code {
     private MyEventsResponse? events;
+    private List<EventOverviewResponse> upcomingEvents = [];
+    private List<EventOverviewResponse> cancelledEvents = [];
+    private List<EventOverviewResponse> pastEvents = [];
     private string? error;
+    private string? cancellationSuccess;
     private bool isLoading;
 
     protected override Task OnInitializedAsync() => LoadEventsAsync();
@@ -100,8 +137,8 @@
                 return;
             }
 
-            // Backend bestemmer vært, opdeling og rækkefølge for begge samlinger.
             events = await EventService.GetMyEventsAsync();
+            PartitionEvents(events);
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -130,5 +167,40 @@
         {
             isLoading = false;
         }
+    }
+
+    private void HandleCancelled(EventResponse updated)
+    {
+        if (events is null) return;
+
+        var overview = new EventOverviewResponse(updated.Id, updated.Title, updated.ShortDescription,
+            updated.Location, updated.DateTime, updated.Status);
+        events = new MyEventsResponse(
+            events.UpcomingEvents.Select(ev => ev.Id == updated.Id ? overview : ev).ToList(),
+            events.PastEvents.Select(ev => ev.Id == updated.Id ? overview : ev).ToList());
+        PartitionEvents(events);
+        cancellationSuccess = $"Eventet \"{updated.Title}\" er aflyst.";
+    }
+
+    private void PartitionEvents(MyEventsResponse response)
+    {
+        // Aflyste events kan ligge i begge samlinger; status har forrang for dato.
+        var allEvents = response.UpcomingEvents.Concat(response.PastEvents)
+            .DistinctBy(ev => ev.Id)
+            .ToList();
+        var now = DateTime.Now;
+
+        upcomingEvents = allEvents
+            .Where(ev => ev.Status == EventStatus.Active && ev.DateTime > now)
+            .OrderBy(ev => ev.DateTime)
+            .ToList();
+        cancelledEvents = allEvents
+            .Where(ev => ev.Status == EventStatus.Cancelled)
+            .OrderByDescending(ev => ev.DateTime)
+            .ToList();
+        pastEvents = allEvents
+            .Where(ev => ev.Status == EventStatus.Active && ev.DateTime <= now)
+            .OrderByDescending(ev => ev.DateTime)
+            .ToList();
     }
 }

@@ -9,6 +9,13 @@ service EventService {
   rpc CreateEvent (CreateEventRequest) returns (EventResponse);
   rpc GetManyEvents (GetManyEventsRequest) returns (EventListResponse);
   rpc BrowseEvents (BrowseEventsRequest) returns (BrowseEventsResponse);
+  rpc CancelEvent (CancelEventRequest) returns (EventResponse);
+}
+
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  ACTIVE = 1;
+  CANCELLED = 2;
 }
 
 message CreateEventRequest {
@@ -19,6 +26,11 @@ message CreateEventRequest {
   int32 max_participants = 5;
   string date_time = 6;
   repeated int64 host_ids = 7;
+}
+
+message CancelEventRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
 }
 
 message BrowseEventsRequest {
@@ -46,6 +58,7 @@ message EventBrowseItem {
   optional int64 primary_host_id = 6;
   int32 available_spots = 7;
   repeated int64 host_ids = 8;
+  EventStatus status = 9;
 }
 
 message EventResponse {
@@ -57,6 +70,7 @@ message EventResponse {
   int32 max_participants = 6;
   string date_time = 7;
   repeated int64 host_ids = 8;
+  EventStatus status = 9;
 }
 
 message EventOverviewResponse {
@@ -65,6 +79,7 @@ message EventOverviewResponse {
   string short_description = 3;
   string location = 4;
   string date_time = 5;
+  EventStatus status = 6;
 }
 
 message EventListResponse {

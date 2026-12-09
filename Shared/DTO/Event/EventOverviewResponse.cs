@@ -5,5 +5,6 @@ public record EventOverviewResponse(
     string Title,
     string ShortDescription,
     string Location,
-    DateTime DateTime
+    DateTime DateTime,
+    EventStatus Status
 );

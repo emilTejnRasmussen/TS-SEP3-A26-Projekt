@@ -2,6 +2,8 @@
 package dk.kin.eventserver.unit.grpc;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.exceptions.EventNotFoundException;
+import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.grpc.*;
 import dk.kin.eventserver.services.EventService;
 import io.grpc.Status;
@@ -32,13 +34,17 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class EventGrpcServiceTest {
+class EventGrpcServiceTest
+{
 
     @Mock
     private EventService eventService;
 
     @Mock
     private StreamObserver<EventResponse> createObserver;
+
+    @Mock
+    private StreamObserver<EventResponse> cancelObserver;
 
     @Mock
     private StreamObserver<EventListResponse> listObserver;
@@ -64,22 +70,217 @@ class EventGrpcServiceTest {
     @Captor
     private ArgumentCaptor<Throwable> errorCaptor;
 
+
+    @Nested
+    @DisplayName("cancelEvent")
+    class CancelEvent
+    {
+
+        private static final long EVENT_ID = 1L;
+        private static final long USER_ID = 1L;
+
+        private CancelEventRequest request;
+
+        @BeforeEach
+        void setUp()
+        {
+            request = CancelEventRequest.newBuilder()
+                    .setEventId(EVENT_ID)
+                    .setUserId(USER_ID)
+                    .build();
+        }
+
+        @Nested
+        class GivenValidRequest
+        {
+
+            @Test
+            void returnsCancelledEventAndCompletesStream()
+            {
+                Event event = createEvent(EVENT_ID);
+                event.cancel();
+
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenReturn(event);
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                verify(cancelObserver)
+                        .onNext(eventResponseCaptor.capture());
+
+                EventResponse response =
+                        eventResponseCaptor.getValue();
+
+                assertAll(
+                        () -> assertThat(response.getId())
+                                .isEqualTo(EVENT_ID),
+
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.CANCELLED),
+
+                        () -> assertThat(response.getTitle())
+                                .isEqualTo(event.getTitle()),
+
+                        () -> assertThat(response.getHostIdsList())
+                                .containsExactlyInAnyOrder(1L, 2L),
+
+                        () -> verify(eventService)
+                                .cancelEvent(EVENT_ID, USER_ID),
+
+                        () -> verify(cancelObserver).onCompleted(),
+
+                        () -> verify(cancelObserver, never())
+                                .onError(any())
+                );
+            }
+        }
+
+        @Nested
+        class GivenInvalidRequest
+        {
+
+            @Test
+            void rejectsZeroEventId()
+            {
+                assertInvalidRequest(
+                        request.toBuilder()
+                                .setEventId(0L)
+                                .build());
+            }
+
+            @Test
+            void rejectsNegativeEventId()
+            {
+                assertInvalidRequest(
+                        request.toBuilder()
+                                .setEventId(-1L)
+                                .build());
+            }
+
+            @Test
+            void rejectsZeroUserId()
+            {
+                assertInvalidRequest(
+                        request.toBuilder()
+                                .setUserId(0L)
+                                .build());
+            }
+
+            @Test
+            void rejectsNegativeUserId()
+            {
+                assertInvalidRequest(
+                        request.toBuilder()
+                                .setUserId(-1L)
+                                .build());
+            }
+
+            private void assertInvalidRequest(
+                    CancelEventRequest invalidRequest)
+            {
+
+                grpcService.cancelEvent(
+                        invalidRequest, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.INVALID_ARGUMENT);
+
+                verifyNoInteractions(eventService);
+            }
+        }
+
+        @Nested
+        class GivenServiceFailure
+        {
+
+            @Test
+            void mapsMissingEventToNotFound()
+            {
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenThrow(new EventNotFoundException(EVENT_ID));
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.NOT_FOUND);
+            }
+
+            @Test
+            void mapsNonHostToPermissionDenied()
+            {
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenThrow(new ForbiddenOperationException("Only event hosts can cancel an event"));
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.PERMISSION_DENIED);
+            }
+
+            @Test
+            void mapsStartedEventToFailedPrecondition()
+            {
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenThrow(new IllegalStateException("Event has already started"));
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.FAILED_PRECONDITION);
+            }
+
+            @Test
+            void mapsCancelledEventToFailedPrecondition()
+            {
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenThrow(new IllegalStateException("Event is already cancelled"));
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.FAILED_PRECONDITION);
+            }
+
+            @Test
+            void mapsUnexpectedExceptionToInternal()
+            {
+                when(eventService.cancelEvent(EVENT_ID, USER_ID))
+                        .thenThrow(new RuntimeException("Database failure"));
+
+                grpcService.cancelEvent(request, cancelObserver);
+
+                assertError(
+                        cancelObserver,
+                        Status.Code.INTERNAL);
+            }
+        }
+    }
+
     @Nested
     @DisplayName("createEvent")
-    class CreateEvent {
+    class CreateEvent
+    {
 
         private CreateEventRequest request;
 
         @BeforeEach
-        void setUp() {
+        void setUp()
+        {
             request = createValidRequest();
         }
 
         @Nested
-        class GivenValidRequest {
+        class GivenValidRequest
+        {
 
             @Test
-            void mapsRequestToEventCorrectly() {
+            void mapsRequestToEventCorrectly()
+            {
                 Event savedEvent = createEvent(1L);
 
                 when(eventService.createEvent(any(Event.class)))
@@ -118,7 +319,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void returnsMappedResponseAndCompletesStream() {
+            void returnsMappedResponseAndCompletesStream()
+            {
                 Event savedEvent = createEvent(1L);
 
                 when(eventService.createEvent(any(Event.class)))
@@ -160,16 +362,21 @@ class EventGrpcServiceTest {
 
                         () -> verify(createObserver).onCompleted(),
 
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.ACTIVE),
+
                         () -> verify(createObserver, never()).onError(any())
                 );
             }
         }
 
         @Nested
-        class GivenInvalidRequest {
+        class GivenInvalidRequest
+        {
 
             @Test
-            void rejectsInvalidDateFormat() {
+            void rejectsInvalidDateFormat()
+            {
                 request = request.toBuilder()
                         .setDateTime("invalid-date")
                         .build();
@@ -186,7 +393,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void rejectsEmptyHostCollection() {
+            void rejectsEmptyHostCollection()
+            {
                 request = request.toBuilder()
                         .clearHostIds()
                         .build();
@@ -204,10 +412,12 @@ class EventGrpcServiceTest {
         }
 
         @Nested
-        class GivenServiceFailure {
+        class GivenServiceFailure
+        {
 
             @Test
-            void mapsConstraintViolationToInvalidArgument() {
+            void mapsConstraintViolationToInvalidArgument()
+            {
                 when(eventService.createEvent(any(Event.class)))
                         .thenThrow(new ConstraintViolationException(
                                 "Invalid event", Set.of()));
@@ -220,7 +430,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void mapsIllegalArgumentToInvalidArgument() {
+            void mapsIllegalArgumentToInvalidArgument()
+            {
                 when(eventService.createEvent(any(Event.class)))
                         .thenThrow(new IllegalArgumentException(
                                 "Invalid event"));
@@ -233,7 +444,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void mapsIllegalStateToFailedPrecondition() {
+            void mapsIllegalStateToFailedPrecondition()
+            {
                 when(eventService.createEvent(any(Event.class)))
                         .thenThrow(new IllegalStateException(
                                 "Invalid state"));
@@ -246,7 +458,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void mapsUnexpectedExceptionToInternal() {
+            void mapsUnexpectedExceptionToInternal()
+            {
                 when(eventService.createEvent(any(Event.class)))
                         .thenThrow(new RuntimeException(
                                 "Database failure"));
@@ -262,12 +475,14 @@ class EventGrpcServiceTest {
 
     @Nested
     @DisplayName("browseEvents")
-    class BrowseEvents {
+    class BrowseEvents
+    {
 
         private BrowseEventsRequest request;
 
         @BeforeEach
-        void setUp() {
+        void setUp()
+        {
             request = BrowseEventsRequest.newBuilder()
                     .setPage(0)
                     .setSize(20)
@@ -275,7 +490,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void passesAbsentFiltersAsNull() {
+        void passesAbsentFiltersAsNull()
+        {
             when(eventService.browseEvents(
                     0, 20, null, null, null))
                     .thenReturn(Page.empty());
@@ -287,7 +503,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void passesOptionalFiltersToService() {
+        void passesOptionalFiltersToService()
+        {
             LocalDateTime startsAfter =
                     LocalDateTime.of(2030, 1, 1, 17, 0);
 
@@ -311,7 +528,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void mapsEventsAndPaginationMetadata() {
+        void mapsEventsAndPaginationMetadata()
+        {
             Event event = createEvent(1L);
 
             Page<Event> events = new PageImpl<>(
@@ -371,13 +589,17 @@ class EventGrpcServiceTest {
 
                     () -> verify(browseObserver).onCompleted(),
 
+                    () -> assertThat(item.getStatus())
+                            .isEqualTo(EventStatus.ACTIVE),
+
                     () -> verify(browseObserver, never())
                             .onError(any())
             );
         }
 
         @Test
-        void returnsEmptyResponse() {
+        void returnsEmptyResponse()
+        {
             when(eventService.browseEvents(
                     0, 20, null, null, null))
                     .thenReturn(
@@ -406,25 +628,29 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void rejectsNegativePage() {
+        void rejectsNegativePage()
+        {
             assertInvalidRequest(
                     request.toBuilder().setPage(-1).build());
         }
 
         @Test
-        void rejectsZeroPageSize() {
+        void rejectsZeroPageSize()
+        {
             assertInvalidRequest(
                     request.toBuilder().setSize(0).build());
         }
 
         @Test
-        void rejectsExcessivePageSize() {
+        void rejectsExcessivePageSize()
+        {
             assertInvalidRequest(
                     request.toBuilder().setSize(101).build());
         }
 
         @Test
-        void rejectsInvalidMaxParticipants() {
+        void rejectsInvalidMaxParticipants()
+        {
             assertInvalidRequest(
                     request.toBuilder()
                             .setMaxParticipants(0)
@@ -432,7 +658,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void rejectsInvalidDateFormat() {
+        void rejectsInvalidDateFormat()
+        {
             assertInvalidRequest(
                     request.toBuilder()
                             .setStartsAfter("invalid")
@@ -440,7 +667,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void rejectsInvalidDateRange() {
+        void rejectsInvalidDateRange()
+        {
             assertInvalidRequest(
                     request.toBuilder()
                             .setStartsAfter("2030-01-02T00:00:00")
@@ -449,7 +677,8 @@ class EventGrpcServiceTest {
         }
 
         @Test
-        void mapsUnexpectedExceptionToInternal() {
+        void mapsUnexpectedExceptionToInternal()
+        {
             when(eventService.browseEvents(
                     0, 20, null, null, null))
                     .thenThrow(
@@ -461,7 +690,8 @@ class EventGrpcServiceTest {
         }
 
         private void assertInvalidRequest(
-                BrowseEventsRequest invalidRequest) {
+                BrowseEventsRequest invalidRequest)
+        {
 
             grpcService.browseEvents(
                     invalidRequest, browseObserver);
@@ -476,21 +706,25 @@ class EventGrpcServiceTest {
 
     @Nested
     @DisplayName("getManyEvents")
-    class GetManyEvents {
+    class GetManyEvents
+    {
 
         @Nested
-        class GivenNoHostId {
+        class GivenNoHostId
+        {
 
             private GetManyEventsRequest request;
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 request = GetManyEventsRequest.newBuilder()
                         .build();
             }
 
             @Test
-            void requestsAllEventsAndReturnsEmptyResponse() {
+            void requestsAllEventsAndReturnsEmptyResponse()
+            {
                 when(eventService.getManyEvents(null))
                         .thenReturn(List.of());
 
@@ -513,19 +747,22 @@ class EventGrpcServiceTest {
         }
 
         @Nested
-        class GivenHostId {
+        class GivenHostId
+        {
 
             private GetManyEventsRequest request;
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 request = GetManyEventsRequest.newBuilder()
                         .setHostId(1L)
                         .build();
             }
 
             @Test
-            void passesHostIdToService() {
+            void passesHostIdToService()
+            {
                 when(eventService.getManyEvents(1L))
                         .thenReturn(List.of());
 
@@ -535,7 +772,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void returnsEmptyResponseWhenNoEventsMatch() {
+            void returnsEmptyResponseWhenNoEventsMatch()
+            {
                 when(eventService.getManyEvents(1L))
                         .thenReturn(List.of());
 
@@ -555,7 +793,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void mapsOneEventToOverview() {
+            void mapsOneEventToOverview()
+            {
                 Event event = createEvent(1L);
 
                 when(eventService.getManyEvents(1L))
@@ -589,12 +828,46 @@ class EventGrpcServiceTest {
                         () -> assertThat(overview.getDateTime())
                                 .isEqualTo(event.getDateTime().toString()),
 
+                        () -> assertThat(overview.getStatus())
+                                .isEqualTo(EventStatus.ACTIVE),
+
                         () -> verify(listObserver).onCompleted()
                 );
             }
 
             @Test
-            void mapsMultipleEvents() {
+            void mapsCancelledEventToOverview()
+            {
+                Event event = createEvent(1L);
+                event.cancel();
+
+                when(eventService.getManyEvents(1L))
+                        .thenReturn(List.of(event));
+
+                grpcService.getManyEvents(request, listObserver);
+
+                verify(listObserver)
+                        .onNext(listResponseCaptor.capture());
+
+                EventOverviewResponse overview =
+                        listResponseCaptor.getValue().getEvents(0);
+
+                assertAll(
+                        () -> assertThat(overview.getId())
+                                .isEqualTo(1L),
+
+                        () -> assertThat(overview.getStatus())
+                                .isEqualTo(EventStatus.CANCELLED),
+
+                        () -> verify(listObserver).onCompleted(),
+
+                        () -> verify(listObserver, never()).onError(any())
+                );
+            }
+
+            @Test
+            void mapsMultipleEvents()
+            {
                 when(eventService.getManyEvents(1L))
                         .thenReturn(List.of(
                                 createEvent(1L),
@@ -618,7 +891,8 @@ class EventGrpcServiceTest {
             }
 
             @Test
-            void mapsUnexpectedExceptionToInternal() {
+            void mapsUnexpectedExceptionToInternal()
+            {
                 when(eventService.getManyEvents(1L))
                         .thenThrow(new RuntimeException(
                                 "Database failure"));
@@ -630,10 +904,12 @@ class EventGrpcServiceTest {
         }
 
         @Nested
-        class GivenExplicitZeroHostId {
+        class GivenExplicitZeroHostId
+        {
 
             @Test
-            void distinguishesZeroFromAbsentHostId() {
+            void distinguishesZeroFromAbsentHostId()
+            {
                 GetManyEventsRequest request =
                         GetManyEventsRequest.newBuilder()
                                 .setHostId(0L)
@@ -651,7 +927,8 @@ class EventGrpcServiceTest {
 
     private void assertError(
             StreamObserver<?> observer,
-            Status.Code expectedCode) {
+            Status.Code expectedCode)
+    {
 
         verify(observer).onError(errorCaptor.capture());
 
@@ -666,7 +943,8 @@ class EventGrpcServiceTest {
         );
     }
 
-    private CreateEventRequest createValidRequest() {
+    private CreateEventRequest createValidRequest()
+    {
         return CreateEventRequest.newBuilder()
                 .setTitle("Test event")
                 .setShortDescription("Short description")
@@ -679,7 +957,8 @@ class EventGrpcServiceTest {
                 .build();
     }
 
-    private Event createEvent(long id) {
+    private Event createEvent(long id)
+    {
         Event event = new Event();
 
         ReflectionTestUtils.setField(event, "id", id);

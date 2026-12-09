@@ -13,5 +13,7 @@ public static class ApiEndpoints
     public const string Events = Prefix + "Events";
     public const string MyEvents = Events + "/me";
 
+    public static string CancelEvent(long eventId) => $"{Events}/{eventId}/cancel-event";
+
    public const string BrowseEvents = Events + "/browse";
 }

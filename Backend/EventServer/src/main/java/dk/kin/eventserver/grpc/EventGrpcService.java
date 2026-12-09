@@ -1,9 +1,11 @@
 package dk.kin.eventserver.grpc;
 
-import dk.kin.eventserver.services.EventService;
 import dk.kin.eventserver.entities.Event;
-import io.grpc.stub.StreamObserver;
+import dk.kin.eventserver.exceptions.EventNotFoundException;
+import dk.kin.eventserver.exceptions.ForbiddenOperationException;
+import dk.kin.eventserver.services.EventService;
 import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -42,18 +44,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
             Event created = eventService.createEvent(event);
 
-            EventResponse eventResponse = EventResponse.newBuilder()
-                    .setId(created.getId())
-                    .setTitle(created.getTitle())
-                    .setShortDescription(created.getShortDescription())
-                    .setLongDescription(created.getLongDescription())
-                    .setLocation(created.getLocation())
-                    .setMaxParticipants(created.getMaxParticipants())
-                    .setDateTime(created.getDateTime().toString())
-                    .addAllHostIds(created.getHostIds())
-                    .build();
-
-            responseObserver.onNext(eventResponse);
+            responseObserver.onNext(toEventResponse(created));
             responseObserver.onCompleted();
 
         } catch (DateTimeParseException e) {
@@ -120,18 +111,13 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
             List<Event> events = eventService.getManyEvents(hostId);
 
-            EventListResponse.Builder eventListResponseBuilder = EventListResponse.newBuilder();
+            EventListResponse.Builder eventListResponseBuilder =
+                    EventListResponse.newBuilder();
 
             for (Event event : events) {
-                EventOverviewResponse eventOverviewResponse = EventOverviewResponse.newBuilder()
-                        .setId(event.getId())
-                        .setTitle(event.getTitle())
-                        .setShortDescription(event.getShortDescription())
-                        .setLocation(event.getLocation())
-                        .setDateTime(event.getDateTime().toString())
-                        .build();
-
-                eventListResponseBuilder.addEvents(eventOverviewResponse);
+                eventListResponseBuilder.addEvents(
+                        toEventOverviewResponse(event)
+                );
             }
 
             responseObserver.onNext(eventListResponseBuilder.build());
@@ -167,8 +153,10 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     ? LocalDateTime.parse(request.getStartsBefore())
                     : null;
 
-            if (startsAfter != null && startsBefore != null && !startsBefore.isAfter(startsAfter)) {
-                throw new IllegalArgumentException("Starts before must be later than starts after");
+            if (startsAfter != null && startsBefore != null
+                    && !startsBefore.isAfter(startsAfter)) {
+                throw new IllegalArgumentException(
+                        "Starts before must be later than starts after");
             }
 
             Page<Event> events = eventService.browseEvents(
@@ -222,17 +210,95 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
         }
     }
 
+    @Override
+    public void cancelEvent(
+            CancelEventRequest request,
+            StreamObserver<EventResponse> responseObserver) {
+        try {
+            validateCancelRequest(request);
+
+            Event event = eventService.cancelEvent(
+                    request.getEventId(),
+                    request.getUserId()
+            );
+
+            responseObserver.onNext(toEventResponse(event));
+            responseObserver.onCompleted();
+
+        } catch (IllegalArgumentException e) {
+            log.debug("Event cancellation rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (EventNotFoundException e) {
+            log.debug("Event cancellation rejected: Event not found");
+
+            responseObserver.onError(
+                    Status.NOT_FOUND
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (ForbiddenOperationException e) {
+            log.debug("Event cancellation rejected: User is not a host");
+
+            responseObserver.onError(
+                    Status.PERMISSION_DENIED
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (IllegalStateException e) {
+            log.debug("Event cancellation rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.FAILED_PRECONDITION
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while cancelling event", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
     private void validateBrowseRequest(BrowseEventsRequest request) {
         if (request.getPage() < 0) {
-            throw new IllegalArgumentException("Page must not be negative");
+            throw new IllegalArgumentException(
+                    "Page must not be negative");
         }
 
         if (request.getSize() < 1 || request.getSize() > 100) {
-            throw new IllegalArgumentException("Page size must be between 1 and 100");
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and 100");
         }
 
-        if (request.hasMaxParticipants() && request.getMaxParticipants() < 1) {
-            throw new IllegalArgumentException("Maximum participants must be positive");
+        if (request.hasMaxParticipants()
+                && request.getMaxParticipants() < 1) {
+            throw new IllegalArgumentException(
+                    "Maximum participants must be positive");
+        }
+    }
+
+    private void validateCancelRequest(CancelEventRequest request) {
+        if (request.getEventId() <= 0) {
+            throw new IllegalArgumentException(
+                    "Event ID must be positive");
+        }
+
+        if (request.getUserId() <= 0) {
+            throw new IllegalArgumentException(
+                    "User ID must be positive");
         }
     }
 
@@ -243,11 +309,46 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                 .setShortDescription(event.getShortDescription())
                 .setDateTime(event.getDateTime().toString())
                 .addAllHostIds(event.getHostIds())
+                .setStatus(toGrpcStatus(event.getStatus()))
 
                 // TODO: Map safe location
                 // TODO: Map primary host ID
                 // TODO: Calculate available spots
 
                 .build();
+    }
+
+    private EventResponse toEventResponse(Event event) {
+        return EventResponse.newBuilder()
+                .setId(event.getId())
+                .setTitle(event.getTitle())
+                .setShortDescription(event.getShortDescription())
+                .setLongDescription(event.getLongDescription() == null
+                        ? "" : event.getLongDescription())
+                .setLocation(event.getLocation())
+                .setMaxParticipants(event.getMaxParticipants())
+                .setDateTime(event.getDateTime().toString())
+                .addAllHostIds(event.getHostIds())
+                .setStatus(toGrpcStatus(event.getStatus()))
+                .build();
+    }
+
+    private EventOverviewResponse toEventOverviewResponse(Event event) {
+        return EventOverviewResponse.newBuilder()
+                .setId(event.getId())
+                .setTitle(event.getTitle())
+                .setShortDescription(event.getShortDescription())
+                .setLocation(event.getLocation())
+                .setDateTime(event.getDateTime().toString())
+                .setStatus(toGrpcStatus(event.getStatus()))
+                .build();
+    }
+
+    private EventStatus toGrpcStatus(
+            dk.kin.eventserver.entities.EventStatus status) {
+        return switch (status) {
+            case ACTIVE -> EventStatus.ACTIVE;
+            case CANCELLED -> EventStatus.CANCELLED;
+        };
     }
 }

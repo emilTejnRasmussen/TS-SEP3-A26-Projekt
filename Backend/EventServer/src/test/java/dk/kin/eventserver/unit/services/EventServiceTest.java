@@ -2,6 +2,9 @@
 package dk.kin.eventserver.unit.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventStatus;
+import dk.kin.eventserver.exceptions.EventNotFoundException;
+import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.services.EventService;
 import jakarta.validation.ConstraintViolation;
@@ -25,6 +28,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
@@ -32,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class EventServiceTest {
+class EventServiceTest
+{
 
     @Mock
     private EventRepository eventRepository;
@@ -48,26 +53,31 @@ class EventServiceTest {
 
     @Nested
     @DisplayName("createEvent")
-    class CreateEvent {
+    class CreateEvent
+    {
 
         private Event event;
 
         @BeforeEach
-        void setUp() {
+        void setUp()
+        {
             event = createValidEvent();
         }
 
         @Nested
-        class GivenValidEvent {
+        class GivenValidEvent
+        {
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 when(validator.validate(event))
                         .thenReturn(Set.of());
             }
 
             @Test
-            void savesAndReturnsEvent() {
+            void savesAndReturnsEvent()
+            {
                 Event savedEvent = createValidEvent();
 
                 when(eventRepository.save(event))
@@ -83,7 +93,8 @@ class EventServiceTest {
             }
 
             @Test
-            void propagatesRepositoryFailure() {
+            void propagatesRepositoryFailure()
+            {
                 RuntimeException failure =
                         new RuntimeException("Database failure");
 
@@ -97,10 +108,12 @@ class EventServiceTest {
         }
 
         @Nested
-        class GivenValidationViolations {
+        class GivenValidationViolations
+        {
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 when(violation.getPropertyPath())
                         .thenReturn(mock(jakarta.validation.Path.class));
 
@@ -112,7 +125,8 @@ class EventServiceTest {
             }
 
             @Test
-            void rejectsInvalidEventWithoutSaving() {
+            void rejectsInvalidEventWithoutSaving()
+            {
                 assertAll(
                         () -> assertThatThrownBy(() ->
                                 eventService.createEvent(event))
@@ -134,16 +148,19 @@ class EventServiceTest {
         }
 
         @Nested
-        class GivenInvalidDate {
+        class GivenInvalidDate
+        {
 
             @BeforeEach
-            void setUp() {
+            void setUp()
+            {
                 when(validator.validate(event))
                         .thenReturn(Set.of());
             }
 
             @Test
-            void rejectsDateInPast() {
+            void rejectsDateInPast()
+            {
                 event.setDateTime(
                         LocalDateTime.now().minusDays(1));
 
@@ -151,13 +168,15 @@ class EventServiceTest {
             }
 
             @Test
-            void rejectsCurrentDateTime() {
+            void rejectsCurrentDateTime()
+            {
                 event.setDateTime(LocalDateTime.now());
 
                 assertRejectedDate();
             }
 
-            private void assertRejectedDate() {
+            private void assertRejectedDate()
+            {
                 assertAll(
                         () -> assertThatThrownBy(() ->
                                 eventService.createEvent(event))
@@ -173,19 +192,22 @@ class EventServiceTest {
 
     @Nested
     @DisplayName("getManyEvents")
-    class GetManyEvents {
+    class GetManyEvents
+    {
 
         @Nested
-        class GivenNoHostId {
+        class GivenNoHostId
+        {
 
             @Test
-            void returnsAllEvents() {
+            void returnsActiveEvents()
+            {
                 List<Event> events = List.of(
                         createValidEvent(),
                         createValidEvent()
                 );
 
-                when(eventRepository.findAll())
+                when(eventRepository.findAll(any(Specification.class)))
                         .thenReturn(events);
 
                 List<Event> result =
@@ -195,34 +217,37 @@ class EventServiceTest {
                         () -> assertThat(result)
                                 .containsExactlyElementsOf(events),
 
-                        () -> verify(eventRepository).findAll(),
+                        () -> verify(eventRepository).findAll(any(Specification.class)),
 
                         () -> verifyNoMoreInteractions(eventRepository)
                 );
             }
 
             @Test
-            void returnsEmptyListWhenNoEventsExist() {
-                when(eventRepository.findAll())
+            void returnsEmptyListWhenNoEventsExist()
+            {
+                when(eventRepository.findAll(any(Specification.class)))
                         .thenReturn(List.of());
 
-                List<Event> result =
-                        eventService.getManyEvents(null);
+                List<Event> result = eventService.getManyEvents(null);
 
                 assertAll(
                         () -> assertThat(result).isEmpty(),
-                        () -> verify(eventRepository).findAll()
+                        () -> verify(eventRepository)
+                                .findAll(any(Specification.class))
                 );
             }
         }
 
         @Nested
-        class GivenHostId {
+        class GivenHostId
+        {
 
             private static final long HOST_ID = 1L;
 
             @Test
-            void returnsOneMatchingEvent() {
+            void returnsOneMatchingEvent()
+            {
                 List<Event> events =
                         List.of(createValidEvent());
 
@@ -244,7 +269,8 @@ class EventServiceTest {
             }
 
             @Test
-            void returnsMultipleMatchingEvents() {
+            void returnsMultipleMatchingEvents()
+            {
                 List<Event> events = List.of(
                         createValidEvent(),
                         createValidEvent()
@@ -266,7 +292,8 @@ class EventServiceTest {
             }
 
             @Test
-            void returnsEmptyListWhenNoEventsMatch() {
+            void returnsEmptyListWhenNoEventsMatch()
+            {
                 when(eventRepository.findByHostIdsContaining(HOST_ID))
                         .thenReturn(List.of());
 
@@ -285,10 +312,12 @@ class EventServiceTest {
 
     @Nested
     @DisplayName("browseEvents")
-    class BrowseEvents {
+    class BrowseEvents
+    {
 
         @Test
-        void passesCorrectPaginationAndSortingToRepository() {
+        void passesCorrectPaginationAndSortingToRepository()
+        {
             when(eventRepository.findAll(
                     any(Specification.class),
                     any(Pageable.class)))
@@ -323,7 +352,8 @@ class EventServiceTest {
         }
 
         @Test
-        void initializesHostsBeforeReturningEvents() {
+        void initializesHostsBeforeReturningEvents()
+        {
             Event first = spy(createValidEvent());
             Event second = spy(createValidEvent());
 
@@ -345,7 +375,8 @@ class EventServiceTest {
         }
 
         @Test
-        void returnsEmptyPageWhenNoEventsMatch() {
+        void returnsEmptyPageWhenNoEventsMatch()
+        {
             when(eventRepository.findAll(
                     any(Specification.class),
                     any(Pageable.class)))
@@ -358,7 +389,8 @@ class EventServiceTest {
         }
 
         @Test
-        void propagatesRepositoryFailure() {
+        void propagatesRepositoryFailure()
+        {
             RuntimeException failure =
                     new RuntimeException("Database failure");
 
@@ -374,7 +406,157 @@ class EventServiceTest {
         }
     }
 
-    private Event createValidEvent() {
+    @Nested
+    @DisplayName("cancelEvent")
+    class CancelEvent
+    {
+
+        private static final long EVENT_ID = 1L;
+        private static final long HOST_ID = 1L;
+        private static final long CO_HOST_ID = 2L;
+        private static final long NON_HOST_ID = 3L;
+
+        private Event event;
+
+        @BeforeEach
+        void setUp()
+        {
+            event = createValidEvent();
+        }
+
+        @Nested
+        class GivenActiveEvent
+        {
+
+            @BeforeEach
+            void setUp()
+            {
+                when(eventRepository.findByIdForUpdate(EVENT_ID))
+                        .thenReturn(Optional.of(event));
+            }
+
+            @Test
+            void hostCanCancelEvent()
+            {
+                Event result = eventService.cancelEvent(EVENT_ID, HOST_ID);
+
+                assertAll(
+                        () -> assertThat(result).isSameAs(event),
+                        () -> assertThat(result.getStatus())
+                                .isEqualTo(EventStatus.CANCELLED),
+                        () -> verify(eventRepository)
+                                .findByIdForUpdate(EVENT_ID)
+                );
+            }
+
+            @Test
+            void coHostCanCancelEvent()
+            {
+                event.addHost(CO_HOST_ID);
+
+                Event result = eventService.cancelEvent(EVENT_ID, CO_HOST_ID);
+
+                assertThat(result.getStatus())
+                        .isEqualTo(EventStatus.CANCELLED);
+            }
+
+            @Test
+            void rejectsNonHost()
+            {
+                assertAll(
+                        () -> assertThatThrownBy(() ->
+                                eventService.cancelEvent(EVENT_ID, NON_HOST_ID))
+                                .isInstanceOf(ForbiddenOperationException.class),
+
+                        () -> assertThat(event.getStatus())
+                                .isEqualTo(EventStatus.ACTIVE)
+                );
+            }
+
+            @Test
+            void rejectsStartedEvent()
+            {
+                event.setDateTime(LocalDateTime.now().minusHours(1));
+
+                assertAll(
+                        () -> assertThatThrownBy(() ->
+                                eventService.cancelEvent(EVENT_ID, HOST_ID))
+                                .isInstanceOf(IllegalStateException.class)
+                                .hasMessage("Event has already started"),
+
+                        () -> assertThat(event.getStatus())
+                                .isEqualTo(EventStatus.ACTIVE)
+                );
+            }
+
+            @Test
+            void rejectsEventStartingNow()
+            {
+                event.setDateTime(LocalDateTime.now());
+
+                assertAll(
+                        () -> assertThatThrownBy(() ->
+                                eventService.cancelEvent(EVENT_ID, HOST_ID))
+                                .isInstanceOf(IllegalStateException.class),
+
+                        () -> assertThat(event.getStatus())
+                                .isEqualTo(EventStatus.ACTIVE)
+                );
+            }
+        }
+
+        @Nested
+        class GivenCancelledEvent
+        {
+
+            @Test
+            void rejectsAlreadyCancelledEvent()
+            {
+                event.cancel();
+
+                when(eventRepository.findByIdForUpdate(EVENT_ID))
+                        .thenReturn(Optional.of(event));
+
+                assertThatThrownBy(() ->
+                        eventService.cancelEvent(EVENT_ID, HOST_ID))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("Event is already cancelled");
+            }
+        }
+
+        @Nested
+        class GivenMissingEvent
+        {
+
+            @Test
+            void rejectsUnknownEvent()
+            {
+                when(eventRepository.findByIdForUpdate(EVENT_ID))
+                        .thenReturn(Optional.empty());
+
+                assertThatThrownBy(() ->
+                        eventService.cancelEvent(EVENT_ID, HOST_ID))
+                        .isInstanceOf(EventNotFoundException.class);
+            }
+        }
+
+        @Test
+        void propagatesRepositoryFailure()
+        {
+            RuntimeException failure =
+                    new RuntimeException("Database failure");
+
+            when(eventRepository.findByIdForUpdate(EVENT_ID))
+                    .thenThrow(failure);
+
+            assertThatThrownBy(() ->
+                    eventService.cancelEvent(EVENT_ID, HOST_ID))
+                    .isSameAs(failure);
+        }
+    }
+
+    private Event createValidEvent()
+    {
         Event event = new Event();
 
         event.setTitle("Test event");

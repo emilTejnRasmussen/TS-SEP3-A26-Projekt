@@ -9,4 +9,5 @@ public interface IEventService
     Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null);
     Task<MyEventsResponse> GetMyEventsAsync(long userId);
     Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request);
+    Task<EventResponse> CancelEventAsync(long eventId, long userId);
 }

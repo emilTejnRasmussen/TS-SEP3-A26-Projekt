@@ -3,3 +3,16 @@
     margin: 0;
     font-size: var(--font-size-xl);
 }
+
+/* Layout: main column + info box column */
+.home-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--spacing-xl);
+}
+
+@media (max-width: 1200px) {
+    .home-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

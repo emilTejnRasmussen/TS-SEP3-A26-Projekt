@@ -43,7 +43,7 @@
             }
             else
             {
-                <div class="grid grid-4">
+                <div class="grid event-grid">
                     @foreach (var ev in upcomingEvents)
                     {
                         <div @key="ev.Id" class="flex-column gap-sm">
@@ -69,7 +69,7 @@
             }
             else
             {
-                <div class="grid grid-4">
+                <div class="grid event-grid">
                     @foreach (var ev in cancelledEvents)
                     {
                         <EventCard @key="ev.Id"
@@ -92,7 +92,7 @@
             }
             else
             {
-                <div class="grid grid-4">
+                <div class="grid event-grid">
                     @foreach (var ev in pastEvents)
                     {
                         <EventCard @key="ev.Id"

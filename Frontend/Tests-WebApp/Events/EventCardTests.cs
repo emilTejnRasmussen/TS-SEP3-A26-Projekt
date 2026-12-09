@@ -52,8 +52,8 @@ public class EventCardTests
             .Add(c => c.DateTime, DateTime.Now.AddDays(1)).Add(c => c.Status, EventStatus.Active)
             .Add(c => c.AvailableSpots, 1));
 
-        Assert.That(cut.Find(".text-accent").TextContent, Does.Contain("1 plads tilbage"));
-        Assert.That(cut.FindAll(".badge"), Is.Empty);
+        Assert.That(cut.Find(".badge").TextContent, Does.Contain("1 plads tilbage"));
+        Assert.That(cut.Find(".badge").ClassList, Does.Contain("badge-primary"));
     }
 
     [Test]

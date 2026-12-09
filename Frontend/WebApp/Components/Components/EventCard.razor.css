@@ -3,10 +3,25 @@
     overflow-wrap: anywhere;
 }
 
-.event-card-image {
-    aspect-ratio: 16 / 9;
-    background: linear-gradient(145deg, var(--color-primary), var(--color-surface-hover) 80%);
+.event-card .card-body {
+    padding: var(--spacing-md);
 }
+
+.event-card-image {
+    position: relative;
+    aspect-ratio: 5 / 2;
+    background: linear-gradient(145deg, var(--tone), var(--color-surface-hover) 80%);
+}
+
+/* Image tones */
+.tone-0 { --tone: var(--color-primary); }
+.tone-1 { --tone: var(--color-accent); }
+.tone-2 { --tone: var(--color-warning); }
+.tone-3 { --tone: #8B5CF6; }
+.tone-4 { --tone: var(--color-secondary-accent); }
+.tone-5 { --tone: #3B82F6; }
+.tone-6 { --tone: #EC4899; }
+.tone-7 { --tone: #22C55E; }
 
 .completed .event-card-image,
 .cancelled .event-card-image {
@@ -17,6 +32,15 @@
     color: var(--color-text-muted);
 }
 
+/* Status pill */
+.event-card-badge {
+    position: absolute;
+    right: var(--spacing-sm);
+    bottom: var(--spacing-sm);
+    gap: var(--spacing-xs);
+    border: var(--border-width) solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
 .event-card-title {
     margin: 0;
     font-size: var(--font-size-lg);
@@ -25,4 +49,9 @@
 .event-card-description {
     margin: 0;
     flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }

@@ -10,7 +10,6 @@ public static class UserMapper
         var response = new UserResponse(
             user.Id,
             user.Name,
-            user.Email,
             user.Location
         );
 

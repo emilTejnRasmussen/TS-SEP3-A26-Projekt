@@ -7,8 +7,6 @@ public static class ApiEndpoints
     public const string Register = Prefix + "Auth/register";
     public const string Login = Prefix + "Auth/login";
 
-    public const string Users = Prefix + "Users";
-
     // Går gennem User Server, som videresender til Event Server via gRPC.
     public const string Events = Prefix + "Events";
     public const string MyEvents = Events + "/me";

@@ -15,7 +15,7 @@ public class UserMapperTests
     }
 
     [Test]
-    public void ToDto_CopiesIdNameEmailAndLocation()
+    public void ToDto_CopiesIdNameAndLocation()
     {
         var dto = UserMapper.ToDto(UserWithId(42, "Anna", "anna@example.com", "Horsens"));
 
@@ -23,7 +23,6 @@ public class UserMapperTests
         {
             Assert.That(dto.Id, Is.EqualTo(42));
             Assert.That(dto.Name, Is.EqualTo("Anna"));
-            Assert.That(dto.Email, Is.EqualTo("anna@example.com"));
             Assert.That(dto.Location, Is.EqualTo("Horsens"));
         });
     }
@@ -43,5 +42,14 @@ public class UserMapperTests
         var properties = typeof(UserResponse).GetProperties().Select(p => p.Name);
 
         Assert.That(properties, Does.Not.Contain("HashedPassword").And.Not.Contain("Password"));
+    }
+
+    [Test]
+    public void ToDto_DoesNotExposeTheEmail()
+    {
+        // UserResponse is shown to other users, so it must not carry the email.
+        var properties = typeof(UserResponse).GetProperties().Select(p => p.Name);
+
+        Assert.That(properties, Does.Not.Contain("Email"));
     }
 }

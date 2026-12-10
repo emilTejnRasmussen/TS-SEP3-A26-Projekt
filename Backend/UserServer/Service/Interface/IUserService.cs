@@ -5,5 +5,4 @@ namespace Service.Interface;
 public interface IUserService
 {
     Task<UserResponse> GetUserByIdAsync(long id);
-    Task<List<UserResponse>> GetManyAsync(string? nameContains = null);
 }

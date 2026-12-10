@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Service.Interface;
-using Microsoft.AspNetCore.Authorization;
 
 namespace UserAPI.Controller;
 

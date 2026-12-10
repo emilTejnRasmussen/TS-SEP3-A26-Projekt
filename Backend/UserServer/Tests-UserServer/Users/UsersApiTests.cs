@@ -6,7 +6,7 @@ using Tests_UserServer.Register;
 
 namespace Tests_UserServer.Users;
 
-// Integration: brugeroplysninger må kun hentes af en logget ind bruger og må aldrig indeholde andres e-mail.
+// Integration: navn og lokation er offentlige med vilje (#78), men svaret må aldrig indeholde andres e-mail.
 public class UsersApiTests
 {
     private const string UsersUrl = "/api/v1/users";
@@ -49,24 +49,6 @@ public class UsersApiTests
         }
 
         return client.SendAsync(request);
-    }
-
-    [Test]
-    public async Task GetSingle_WithoutToken_Returns401()
-    {
-        await RegisterAndGetToken("Anna", "anna@example.com");
-
-        var response = await Get($"{UsersUrl}/{IdOf("anna@example.com")}", token: null);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-    }
-
-    [TestCase(UsersUrl + "/1")]
-    public async Task Get_WithInvalidToken_Returns401(string url)
-    {
-        var response = await Get(url, token: "not-a-valid-token");
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
     [Test]

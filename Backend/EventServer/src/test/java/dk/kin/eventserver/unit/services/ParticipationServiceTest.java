@@ -8,6 +8,7 @@ import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.repositories.ParticipatesRepository;
 import dk.kin.eventserver.services.ParticipationService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -51,6 +53,14 @@ class ParticipationServiceTest {
     @BeforeEach
     void setUp() {
         event = createEvent();
+        TransactionSynchronizationManager.initSynchronization();
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     // ==================================================
@@ -71,7 +81,7 @@ class ParticipationServiceTest {
                         .thenReturn(Optional.of(event));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(false);
             }
@@ -79,11 +89,11 @@ class ParticipationServiceTest {
             @Test
             @DisplayName("Creates signed-up participation when spots are available")
             void createsSignedUpParticipationWhenSpotsAreAvailable() {
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(9L);
 
@@ -100,7 +110,7 @@ class ParticipationServiceTest {
                 assertThat(result)
                         .isEqualTo(ParticipationStatus.SIGNED_UP);
 
-                assertThat(saved.getEventId()).isEqualTo(EVENT_ID);
+                assertThat(saved.getEvent().getId()).isEqualTo(EVENT_ID);
                 assertThat(saved.getUserId()).isEqualTo(USER_ID);
                 assertThat(saved.getStatus())
                         .isEqualTo(ParticipationStatus.SIGNED_UP);
@@ -109,11 +119,11 @@ class ParticipationServiceTest {
             @Test
             @DisplayName("Creates waiting-list participation when event is full")
             void createsWaitingListParticipationWhenEventIsFull() {
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(10L);
 
@@ -135,11 +145,11 @@ class ParticipationServiceTest {
             @Test
             @DisplayName("Creates waiting-list participation when event is over capacity")
             void createsWaitingListParticipationWhenEventIsOverCapacity() {
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(11L);
 
@@ -162,11 +172,11 @@ class ParticipationServiceTest {
                         oldSignupTime
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(5L);
 
@@ -193,11 +203,11 @@ class ParticipationServiceTest {
                         oldSignupTime
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(10L);
 
@@ -213,11 +223,11 @@ class ParticipationServiceTest {
             @Test
             @DisplayName("Acquires event lock before checking existing participation")
             void acquiresEventLockBeforeCheckingExistingParticipation() {
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(5L);
 
@@ -232,7 +242,7 @@ class ParticipationServiceTest {
                         .findByIdForUpdate(EVENT_ID);
 
                 inOrder.verify(participatesRepository)
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()
                         );
             }
@@ -295,7 +305,7 @@ class ParticipationServiceTest {
                         .thenReturn(Optional.of(event));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
@@ -305,7 +315,7 @@ class ParticipationServiceTest {
                         .hasMessage("User is already participating in this event.");
 
                 verify(participatesRepository, never())
-                        .findByEventIdAndUserId(anyLong(), anyLong());
+                        .findByEvent_IdAndUserId(anyLong(), anyLong());
 
                 verify(participatesRepository, never())
                         .save(any());
@@ -318,15 +328,15 @@ class ParticipationServiceTest {
                         .thenReturn(Optional.of(event));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(false);
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
-                when(participatesRepository.countByEventIdAndStatus(
+                when(participatesRepository.countByEvent_IdAndStatus(
                         EVENT_ID, ParticipationStatus.SIGNED_UP))
                         .thenReturn(5L);
 
@@ -336,15 +346,13 @@ class ParticipationServiceTest {
                         ArgumentCaptor.forClass(Collection.class);
 
                 verify(participatesRepository)
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), captor.capture()
                         );
 
                 assertThat(captor.getValue()).containsExactlyInAnyOrder(
                         ParticipationStatus.SIGNED_UP,
-                        ParticipationStatus.WAITING_LIST,
-                        ParticipationStatus.SHOWED_UP,
-                        ParticipationStatus.NO_SHOW
+                        ParticipationStatus.WAITING_LIST
                 );
             }
         }
@@ -389,17 +397,17 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
                 when(participatesRepository
-                        .findByEventIdAndStatusOrderBySignupTimeAsc(
+                        .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                                 EVENT_ID, ParticipationStatus.WAITING_LIST))
                         .thenReturn(List.of(firstWaiting, secondWaiting));
 
@@ -433,17 +441,17 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
                 when(participatesRepository
-                        .findByEventIdAndStatusOrderBySignupTimeAsc(
+                        .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                                 EVENT_ID, ParticipationStatus.WAITING_LIST))
                         .thenReturn(List.of());
 
@@ -464,12 +472,12 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
@@ -481,7 +489,7 @@ class ParticipationServiceTest {
                 verify(participatesRepository).save(participation);
 
                 verify(participatesRepository, never())
-                        .findByEventIdAndStatusOrderBySignupTimeAsc(
+                        .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                                 anyLong(), any()
                         );
             }
@@ -495,12 +503,12 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
@@ -515,7 +523,7 @@ class ParticipationServiceTest {
                         .findByIdForUpdate(EVENT_ID);
 
                 inOrder.verify(participatesRepository)
-                        .findByEventIdAndUserId(EVENT_ID, USER_ID);
+                        .findByEvent_IdAndUserId(EVENT_ID, USER_ID);
             }
         }
 
@@ -540,7 +548,7 @@ class ParticipationServiceTest {
             @Test
             @DisplayName("Rejects cancellation when participation does not exist")
             void rejectsMissingParticipation() {
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.empty());
 
@@ -550,7 +558,7 @@ class ParticipationServiceTest {
                         .hasMessage("Participation not found");
 
                 verify(participatesRepository, never())
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 anyLong(), anyLong(), anyCollection()
                         );
 
@@ -566,12 +574,12 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(false);
 
@@ -594,12 +602,12 @@ class ParticipationServiceTest {
                         LocalDateTime.now()
                 );
 
-                when(participatesRepository.findByEventIdAndUserId(
+                when(participatesRepository.findByEvent_IdAndUserId(
                         EVENT_ID, USER_ID))
                         .thenReturn(Optional.of(participation));
 
                 when(participatesRepository
-                        .existsByEventIdAndUserIdAndStatusIn(
+                        .existsByEvent_IdAndUserIdAndStatusIn(
                                 eq(EVENT_ID), eq(USER_ID), anyCollection()))
                         .thenReturn(true);
 
@@ -614,7 +622,7 @@ class ParticipationServiceTest {
                 verify(participatesRepository, never()).save(any());
 
                 verify(participatesRepository, never())
-                        .findByEventIdAndStatusOrderBySignupTimeAsc(
+                        .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                                 anyLong(), any()
                         );
             }
@@ -632,7 +640,7 @@ class ParticipationServiceTest {
         @Test
         @DisplayName("Returns number of signed-up participants")
         void returnsParticipantCount() {
-            when(participatesRepository.countByEventIdAndStatus(
+            when(participatesRepository.countByEvent_IdAndStatus(
                     EVENT_ID, ParticipationStatus.SIGNED_UP))
                     .thenReturn(7L);
 
@@ -657,7 +665,7 @@ class ParticipationServiceTest {
             );
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.SIGNED_UP))
                     .thenReturn(List.of(first, second));
 
@@ -678,7 +686,7 @@ class ParticipationServiceTest {
             );
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(List.of(waiting));
 
@@ -693,7 +701,7 @@ class ParticipationServiceTest {
         @DisplayName("Returns empty list when there are no participants")
         void returnsEmptyParticipationIds() {
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.SIGNED_UP))
                     .thenReturn(List.of());
 
@@ -710,7 +718,7 @@ class ParticipationServiceTest {
             List<Participates> waitingList = createWaitingList();
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(waitingList);
 
@@ -727,7 +735,7 @@ class ParticipationServiceTest {
             List<Participates> waitingList = createWaitingList();
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(waitingList);
 
@@ -744,7 +752,7 @@ class ParticipationServiceTest {
             List<Participates> waitingList = createWaitingList();
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(waitingList);
 
@@ -761,7 +769,7 @@ class ParticipationServiceTest {
             List<Participates> waitingList = createWaitingList();
 
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(waitingList);
 
@@ -777,7 +785,7 @@ class ParticipationServiceTest {
         @DisplayName("Rejects user when waiting list is empty")
         void rejectsUserWhenWaitingListIsEmpty() {
             when(participatesRepository
-                    .findByEventIdAndStatusOrderBySignupTimeAsc(
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             EVENT_ID, ParticipationStatus.WAITING_LIST))
                     .thenReturn(List.of());
 
@@ -819,7 +827,7 @@ class ParticipationServiceTest {
 
         Participates participation = new Participates();
 
-        participation.setEventId(EVENT_ID);
+        participation.setEvent(event);
         participation.setUserId(userId);
         participation.setStatus(status);
 

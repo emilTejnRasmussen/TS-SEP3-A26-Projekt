@@ -125,10 +125,6 @@ public class ParticipationGrpcService
                     dk.kin.eventserver.grpc.ParticipationStatus.WAITING_LIST;
             case CANCELLED ->
                     dk.kin.eventserver.grpc.ParticipationStatus.CANCELLED;
-            case SHOWED_UP ->
-                    dk.kin.eventserver.grpc.ParticipationStatus.SHOWED_UP;
-            case NO_SHOW ->
-                    dk.kin.eventserver.grpc.ParticipationStatus.NO_SHOW;
         };
     }
 }

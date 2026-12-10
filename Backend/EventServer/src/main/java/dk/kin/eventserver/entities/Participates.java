@@ -1,8 +1,8 @@
 package dk.kin.eventserver.entities;
 
 import jakarta.persistence.*;
-
 import java.time.LocalDateTime;
+import dk.kin.eventserver.entities.Event;
 
 @Entity
 @Table(
@@ -17,8 +17,9 @@ public class Participates {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "event_id", nullable = false)
-    private Long eventId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "event_id", nullable = false)
+    private Event event;
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -39,12 +40,12 @@ public class Participates {
         return id;
     }
 
-    public Long getEventId() {
-        return eventId;
+    public Event getEvent() {
+        return event;
     }
 
-    public void setEventId(Long eventId) {
-        this.eventId = eventId;
+    public void setEvent(Event event) {
+        this.event = event;
     }
 
     public Long getUserId() {

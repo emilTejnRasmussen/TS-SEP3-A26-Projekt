@@ -162,6 +162,14 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             Event event = eventService.getEventById(request.getEventId())
                     .orElseThrow(() -> new ResourceNotFoundException("Event not found."));
 
+            List<Participates> signedUpUsers =
+                    participationService.getParticipationsByStatus(
+                            event.getId(), ParticipationStatus.SIGNED_UP);
+
+            List<Participates> waitingListUsers =
+                    participationService.getParticipationsByStatus(
+                            event.getId(), ParticipationStatus.WAITING_LIST);
+
             EventDetailsResponse eventDetailsResponse = EventDetailsResponse.newBuilder()
                     .setEventId(event.getId())
                     .setTitle(event.getTitle())
@@ -171,14 +179,12 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .setMaxParticipants(event.getMaxParticipants())
                     .setDateTime(event.getDateTime().toString())
                     .addAllHostIds(event.getHostIds())
-                    .setParticipantCount(participationService.getParticipantCount(event.getId()))
+                    .setParticipantCount(signedUpUsers.size())
                     .addAllSignedUpUsers(toParticipantDetails(
-                            participationService.getParticipationsByStatus(
-                                    event.getId(), ParticipationStatus.SIGNED_UP),
+                            signedUpUsers,
                             ParticipationStatus.SIGNED_UP))
                     .addAllWaitingListUsers(toParticipantDetails(
-                            participationService.getParticipationsByStatus(
-                                    event.getId(), ParticipationStatus.WAITING_LIST),
+                            waitingListUsers,
                             ParticipationStatus.WAITING_LIST))
                     .build();
 

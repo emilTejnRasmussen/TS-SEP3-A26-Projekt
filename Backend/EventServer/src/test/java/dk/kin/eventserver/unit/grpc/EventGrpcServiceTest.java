@@ -473,17 +473,13 @@ class EventGrpcServiceTest {
                         LocalDateTime.parse("2026-12-01T13:00:00");
 
                 List<Participates> signedUpParticipations = List.of(
-                        createParticipation(
-                                10L, ParticipationStatus.SIGNED_UP, signupTime1),
-                        createParticipation(
-                                20L, ParticipationStatus.SIGNED_UP, signupTime2)
+                        createParticipation(event, 10L, ParticipationStatus.SIGNED_UP, signupTime1),
+                        createParticipation(event, 20L, ParticipationStatus.SIGNED_UP, signupTime2)
                 );
 
                 List<Participates> waitingListParticipations = List.of(
-                        createParticipation(
-                                30L, ParticipationStatus.WAITING_LIST, signupTime3),
-                        createParticipation(
-                                40L, ParticipationStatus.WAITING_LIST, signupTime4)
+                        createParticipation(event, 30L, ParticipationStatus.WAITING_LIST, signupTime3),
+                        createParticipation(event, 40L, ParticipationStatus.WAITING_LIST, signupTime4)
                 );
 
                 when(eventService.getEventById(1L))
@@ -721,13 +717,14 @@ class EventGrpcServiceTest {
     }
 
     private Participates createParticipation(
+            Event event,
             Long userId,
             ParticipationStatus status,
             LocalDateTime signupTime) {
 
         Participates participation = new Participates();
 
-        participation.setEventId(1L);
+        participation.setEvent(event);
         participation.setUserId(userId);
         participation.setStatus(status);
 

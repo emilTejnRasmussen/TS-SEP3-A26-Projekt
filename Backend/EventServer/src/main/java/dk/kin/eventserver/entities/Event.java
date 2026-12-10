@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 @Entity
@@ -128,7 +129,7 @@ public class Event {
             throw new IllegalArgumentException("An event must have at least one host");
         }
 
-        if (hostIds.contains(null)) {
+        if (hostIds.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Host ID cannot be null");
         }
 

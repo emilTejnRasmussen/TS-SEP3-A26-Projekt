@@ -42,7 +42,7 @@ public class ParticipationService {
 
         ParticipationStatus status;
         Participates participation = participatesRepository
-                .findByEventIdAndUserId(eventId, userId)
+                .findByEvent_IdAndUserId(eventId, userId)
                 .orElseGet(Participates::new);
 
         if (validateEventHasAvailableSpots(event)) {
@@ -51,7 +51,7 @@ public class ParticipationService {
             status = ParticipationStatus.WAITING_LIST;
         }
 
-        participation.setEventId(eventId);
+        participation.setEvent(event);
         participation.setUserId(userId);
 
         if (participation.getStatus() == ParticipationStatus.CANCELLED) {
@@ -59,8 +59,6 @@ public class ParticipationService {
         }
 
         participation.setStatus(status);
-
-        participatesRepository.save(participation);
 
         participatesRepository.save(participation);
 
@@ -80,7 +78,7 @@ public class ParticipationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
         Participates participation = participatesRepository
-                .findByEventIdAndUserId(eventId, userId)
+                .findByEvent_IdAndUserId(eventId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participation not found"));
 
         validateUserIsParticipating(eventId, userId);
@@ -92,7 +90,7 @@ public class ParticipationService {
 
         if (previousStatus == ParticipationStatus.SIGNED_UP) {
             List<Participates> waitingList =
-                    participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+                    participatesRepository.findByEvent_IdAndStatusOrderBySignupTimeAsc(
                             eventId, ParticipationStatus.WAITING_LIST
                     );
 
@@ -127,10 +125,10 @@ public class ParticipationService {
 
     // A user can only have one participation in an event
     public void validateUserIsNotAlreadyParticipating(Long eventId, Long userId) {
-        if (participatesRepository.existsByEventIdAndUserIdAndStatusIn(
+        if (participatesRepository.existsByEvent_IdAndUserIdAndStatusIn(
                 eventId,
                 userId,
-                List.of(ParticipationStatus.SIGNED_UP, ParticipationStatus.WAITING_LIST, ParticipationStatus.SHOWED_UP, ParticipationStatus.NO_SHOW)
+                List.of(ParticipationStatus.SIGNED_UP, ParticipationStatus.WAITING_LIST)
         )) {
             throw new IllegalArgumentException(
                     "User is already participating in this event."
@@ -139,7 +137,7 @@ public class ParticipationService {
     }
 
     public void validateUserIsParticipating(Long eventId, Long userId) {
-        if (!participatesRepository.existsByEventIdAndUserIdAndStatusIn(
+        if (!participatesRepository.existsByEvent_IdAndUserIdAndStatusIn(
                 eventId,
                 userId,
                 List.of(ParticipationStatus.SIGNED_UP, ParticipationStatus.WAITING_LIST)
@@ -161,19 +159,19 @@ public class ParticipationService {
 
     // Event must have free spots
     public boolean validateEventHasAvailableSpots(Event event) {
-        return event.getMaxParticipants() > participatesRepository.countByEventIdAndStatus(event.getId(), ParticipationStatus.SIGNED_UP);
+        return event.getMaxParticipants() > participatesRepository.countByEvent_IdAndStatus(event.getId(), ParticipationStatus.SIGNED_UP);
     }
 
     // GETTERS
 
     public long getParticipantCount(Long eventId) {
-        return participatesRepository.countByEventIdAndStatus(
+        return participatesRepository.countByEvent_IdAndStatus(
                 eventId, ParticipationStatus.SIGNED_UP
         );
     }
 
     public List<Long> getParticipationIds(Long eventId, ParticipationStatus status) {
-        return participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+        return participatesRepository.findByEvent_IdAndStatusOrderBySignupTimeAsc(
                         eventId, status
                 ).stream()
                 .map(Participates::getUserId)
@@ -181,12 +179,12 @@ public class ParticipationService {
     }
 
     public List<Participates> getParticipationsByStatus(Long eventId, ParticipationStatus status) {
-        return participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(eventId, status);
+        return participatesRepository.findByEvent_IdAndStatusOrderBySignupTimeAsc(eventId, status);
     }
 
     public int getPlaceOnWaitingList(Long eventId, Long userId) {
         List<Participates> waitingList =
-                participatesRepository.findByEventIdAndStatusOrderBySignupTimeAsc(
+                participatesRepository.findByEvent_IdAndStatusOrderBySignupTimeAsc(
                         eventId, ParticipationStatus.WAITING_LIST
                 );
 

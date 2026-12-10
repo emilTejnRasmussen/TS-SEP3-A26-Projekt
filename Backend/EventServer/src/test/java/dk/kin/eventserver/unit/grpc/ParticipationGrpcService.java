@@ -256,8 +256,6 @@ class ParticipationGrpcServiceTest {
             case SIGNED_UP -> ParticipationStatus.SIGNED_UP;
             case WAITING_LIST -> ParticipationStatus.WAITING_LIST;
             case CANCELLED -> ParticipationStatus.CANCELLED;
-            case SHOWED_UP -> ParticipationStatus.SHOWED_UP;
-            case NO_SHOW -> ParticipationStatus.NO_SHOW;
         };
     }
 }

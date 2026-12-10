@@ -485,9 +485,6 @@ class EventGrpcServiceTest {
                 when(eventService.getEventById(1L))
                         .thenReturn(Optional.of(event));
 
-                when(participationService.getParticipantCount(1L))
-                        .thenReturn(2L);
-
                 when(participationService.getParticipationsByStatus(
                         1L, ParticipationStatus.SIGNED_UP))
                         .thenReturn(signedUpParticipations);
@@ -573,9 +570,7 @@ class EventGrpcServiceTest {
                 );
 
                 verify(eventService).getEventById(1L);
-
-                verify(participationService).getParticipantCount(1L);
-
+                
                 verify(participationService).getParticipationsByStatus(
                         1L, ParticipationStatus.SIGNED_UP);
 
@@ -589,9 +584,6 @@ class EventGrpcServiceTest {
 
                 when(eventService.getEventById(1L))
                         .thenReturn(Optional.of(event));
-
-                when(participationService.getParticipantCount(1L))
-                        .thenReturn(0L);
 
                 when(participationService.getParticipationsByStatus(
                         1L, ParticipationStatus.SIGNED_UP))
@@ -653,7 +645,8 @@ class EventGrpcServiceTest {
                 when(eventService.getEventById(1L))
                         .thenReturn(Optional.of(event));
 
-                when(participationService.getParticipantCount(1L))
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
                         .thenThrow(new RuntimeException("Database failure"));
 
                 grpcService.getEventDetails(request, detailsObserver);

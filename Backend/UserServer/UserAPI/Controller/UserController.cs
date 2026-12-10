@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace UserAPI.Controller;
 
-[Authorize]
 public class UsersController(IUserService userService) : ApiControllerBase
 {
     [HttpGet("{userId:long}")]

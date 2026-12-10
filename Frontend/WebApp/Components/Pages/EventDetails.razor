@@ -21,6 +21,14 @@
             <p class="banner-content">Du er vært for dette event. Du kan se deltagerne.</p>
         </div>
     }
+    else if (HasEventStarted)
+    {
+        <div class="banner banner-full">
+            <p class="banner-content">
+                Eventet er startet. Tilmeldingen er lukket.
+            </p>
+        </div>
+    }
     else if (eventDetails.IsSignedUp)
     {
         <div class="banner banner-joined">
@@ -108,16 +116,6 @@
                                         "d. MMMM yyyy",
                                         DanishCulture)
                                 </strong>
-
-                                <span class="text-muted text-small">
-                                    Kl. @eventDetails.DateTime.ToString(
-                                        "HH:mm",
-                                        DanishCulture)
-                                    –
-                                    @eventDetails.DateTime.AddHours(6).ToString(
-                                        "HH:mm",
-                                        DanishCulture)
-                                </span>
                             </div>
                         </div>
 
@@ -328,6 +326,24 @@
                             @(isProcessing ? "Afmelder..." : "Forlad ventelisten")
                         </button>
                     }
+                    else if (HasEventStarted)
+                    {
+                        <div class="flex-column gap-sm">
+                            <strong>Tilmelding lukket</strong>
+
+                            <p class="text-muted text-small">
+                                Eventet er allerede startet, og det er derfor ikke længere
+                                muligt at tilmelde sig.
+                            </p>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    disabled>
+                                <i class="bi bi-lock" aria-hidden="true"></i>
+                                Tilmelding lukket
+                            </button>
+                        </div>
+                    }
                     else if (eventDetails.IsFullyBooked)
                     {
                         <div class="flex-column gap-sm">
@@ -373,10 +389,6 @@
                                 @(isProcessing ? "Tilmeldes..." : "Tilmeld dig")
                             </button>
 
-                            <p class="text-muted text-small">
-                                Du får besked, hvis eventet ændres.
-                            </p>
-
                         </div>
                     }
 
@@ -421,6 +433,9 @@
     private bool isLoading;
     private bool isProcessing;
     private bool isAuthenticated;
+    private bool HasEventStarted =>
+        eventDetails is not null &&
+        eventDetails.DateTime <= DateTime.UtcNow;
 
     protected override Task OnParametersSetAsync()
     {
@@ -481,7 +496,7 @@
 
     private async Task JoinEventAsync()
     {
-        if (isProcessing || eventDetails is null)
+        if (isProcessing || eventDetails is null || HasEventStarted)
             return;
 
         isProcessing = true;

@@ -29,7 +29,7 @@ public class HttpEventService(HttpClient client) : IEventService
 
     public async Task<EventDetailsResponse> GetByIdAsync(long id)
     {
-        var response = await client.GetAsync($"{ApiEndpoints.Events}/{id}");
+        var response = await client.GetAsync(ApiEndpoints.EventById(id));
         await ApiException.ThrowIfFailedAsync(response);
 
         return await response.Content.ReadFromJsonAsync<EventDetailsResponse>()

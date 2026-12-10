@@ -141,22 +141,25 @@ if (app.Environment.IsDevelopment())
     await dbContext.Database.MigrateAsync();
 }
 
-using (var scope = app.Services.CreateScope())
+if (!app.Environment.IsEnvironment("Testing"))
 {
-    var db = scope.ServiceProvider
-        .GetRequiredService<AppDbContext>();
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-    var connected = await db.Database.CanConnectAsync();
-    var connection = db.Database.GetDbConnection();
-    if (connected)
-    {
-        app.Logger.LogInformation("Connected to database {Database} on {Host}", connection.Database,
-            connection.DataSource);
-    }
-    else
-    {
-        app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
-            connection.DataSource);
+        var connected = await db.Database.CanConnectAsync();
+        var connection = db.Database.GetDbConnection();
+        if (connected)
+        {
+            app.Logger.LogInformation("Connected to database {Database} on {Host}", connection.Database,
+                connection.DataSource);
+        }
+        else
+        {
+            app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
+                connection.DataSource);
+        }
     }
 }
 
@@ -180,3 +183,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

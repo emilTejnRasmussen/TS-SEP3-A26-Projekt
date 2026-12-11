@@ -12,8 +12,14 @@ public class FakeEventGrpcClient : IEventGrpcClient
     public int GetManyCalls { get; private set; }
 
     public Exception? Failure { get; set; }
-    
+
     public long? LastCancelledEventId { get; private set; }
+
+    public EventDetailsGrpcResponse EventDetails { get; set; } = null!;
+
+    public long? LastRequestedEventId { get; private set; }
+
+    public int GetEventByIdCalls { get; private set; }
 
     public long? LastCancellingUserId { get; private set; }
 
@@ -21,7 +27,7 @@ public class FakeEventGrpcClient : IEventGrpcClient
 
     public EventResponse? CancelResponse { get; set; }
 
-    
+
     public Task<EventResponse> CancelEventAsync(long eventId, long userId)
     {
         LastCancelledEventId = eventId;
@@ -38,7 +44,7 @@ public class FakeEventGrpcClient : IEventGrpcClient
                 "CancelResponse has not been configured.")
         );
     }
-    
+
     public Task<List<EventOverviewResponse>> GetManyAsync(
         long? hostId = null)
     {
@@ -60,11 +66,19 @@ public class FakeEventGrpcClient : IEventGrpcClient
         throw new NotImplementedException();
     }
 
-    public Task<EventResponse> GetEventByIdAsync(long id)
+    public Task<EventDetailsGrpcResponse> GetEventByIdAsync(long id)
     {
-        throw new NotImplementedException();
+        GetEventByIdCalls++;
+        LastRequestedEventId = id;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventDetailsGrpcResponse>(Failure);
+        }
+
+        return Task.FromResult(EventDetails);
     }
-    
+
     public EventBrowseRequest? LastBrowseRequest
     {
         get;

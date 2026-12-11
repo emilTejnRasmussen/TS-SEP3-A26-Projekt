@@ -314,6 +314,10 @@ p {
     color: var(--color-text-muted) !important;
 }
 
+.no-margin {
+    margin: 0;
+}
+
 .text-primary {
     color: var(--color-primary) !important;
 }
@@ -340,6 +344,10 @@ p {
 
 .text-right {
     text-align: right;
+}
+
+.icon-lg {
+    font-size: 1.5rem;
 }
 
 
@@ -470,6 +478,15 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.grid-2-aside {
+    grid-template-columns: 3fr 1fr;
+}
+
+.grid-2-icon {
+    grid-template-columns: auto 1fr;
+    align-content: start;
+}
+
 .grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -551,6 +568,10 @@ p {
 
 .card-body {
     padding: var(--spacing-lg);
+}
+
+.card-body-margin {
+    margin: var(--spacing-lg);
 }
 
 .card-header {
@@ -710,6 +731,14 @@ p {
     opacity: 0.5;
     pointer-events: none;
 }
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-primary));
+}
+
 
 
 /* =====================================================
@@ -942,7 +971,8 @@ textarea.form-control {
 
     .grid-2,
     .grid-3,
-    .grid-4 {
+    .grid-4,
+    .grid-2-aside {
         grid-template-columns: 1fr;
     }
 

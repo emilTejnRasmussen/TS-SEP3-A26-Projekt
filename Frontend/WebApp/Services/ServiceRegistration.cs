@@ -33,6 +33,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IAuthService, HttpAuthService>();
         services.AddScoped<IEventService, HttpEventService>();
+        services.AddScoped<IParticipationService, HttpParticipationService>();
         return services;
     }
 }

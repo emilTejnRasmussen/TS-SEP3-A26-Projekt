@@ -21,7 +21,13 @@ public class EventsController(IEventService eventService) : ApiControllerBase
     [HttpGet("{eventId:long}")]
     public async Task<IActionResult> GetEventById([FromRoute] long eventId)
     {
-        var response = await eventService.GetEventByIdAsync(eventId);
+        long? currentUserId = User.Identity?.IsAuthenticated == true
+            ? User.GetUserId()
+            : null;
+
+        var response = await eventService.GetEventByIdAsync(
+            eventId,
+            currentUserId);
 
         return Ok(response);
     }

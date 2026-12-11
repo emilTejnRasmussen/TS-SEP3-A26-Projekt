@@ -61,4 +61,13 @@ private static string BuildBrowseUrl(EventBrowseRequest request)
 
 private static string FormatDate(DateTime date) =>
     Uri.EscapeDataString(date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+
+    public async Task<EventDetailsResponse> GetByIdAsync(long id)
+    {
+        var response = await client.GetAsync(ApiEndpoints.EventById(id));
+        await ApiException.ThrowIfFailedAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<EventDetailsResponse>()
+            ?? throw new ApiException("Serveren returnerede ikke eventdetaljer.");
+    }
 }

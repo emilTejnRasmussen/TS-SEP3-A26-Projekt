@@ -14,4 +14,11 @@ public static class ApiEndpoints
     public static string CancelEvent(long eventId) => $"{Events}/{eventId}/cancel-event";
 
    public const string BrowseEvents = Events + "/browse";
+
+    public static string EventById(long id) => $"{Events}/{id}";
+
+    public static string JoinEvent(long eventId) => $"{Events}/{eventId}/join";
+
+    public static string CancelParticipation(long eventId) => $"{Events}/{eventId}/cancel";
+
 }

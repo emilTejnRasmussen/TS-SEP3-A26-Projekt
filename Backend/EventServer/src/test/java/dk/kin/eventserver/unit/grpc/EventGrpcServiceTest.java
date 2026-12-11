@@ -1,11 +1,14 @@
-
 package dk.kin.eventserver.unit.grpc;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.Participates;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
-import dk.kin.eventserver.grpc.*;
 import dk.kin.eventserver.services.EventService;
+import dk.kin.eventserver.services.ParticipationService;
+import dk.kin.eventserver.grpc.*;
+
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import jakarta.validation.ConstraintViolationException;
@@ -28,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -55,6 +59,12 @@ class EventGrpcServiceTest
     @Captor
     private ArgumentCaptor<BrowseEventsResponse> browseResponseCaptor;
 
+    @Mock
+    private ParticipationService participationService;
+
+    @Mock
+    private StreamObserver<EventDetailsResponse> detailsObserver;
+
     @InjectMocks
     private EventGrpcService grpcService;
 
@@ -69,6 +79,9 @@ class EventGrpcServiceTest
 
     @Captor
     private ArgumentCaptor<Throwable> errorCaptor;
+
+    @Captor
+    private ArgumentCaptor<EventDetailsResponse> detailsResponseCaptor;
 
 
     @Nested
@@ -331,8 +344,7 @@ class EventGrpcServiceTest
                 verify(createObserver)
                         .onNext(eventResponseCaptor.capture());
 
-                EventResponse response =
-                        eventResponseCaptor.getValue();
+                EventResponse response = eventResponseCaptor.getValue();
 
                 assertAll(
                         () -> assertThat(response.getId())
@@ -354,8 +366,7 @@ class EventGrpcServiceTest
                                 .isEqualTo(savedEvent.getMaxParticipants()),
 
                         () -> assertThat(response.getDateTime())
-                                .isEqualTo(
-                                        savedEvent.getDateTime().toString()),
+                                .isEqualTo(savedEvent.getDateTime().toString()),
 
                         () -> assertThat(response.getHostIdsList())
                                 .containsExactlyInAnyOrder(1L, 2L),
@@ -805,8 +816,7 @@ class EventGrpcServiceTest
                 verify(listObserver)
                         .onNext(listResponseCaptor.capture());
 
-                EventListResponse response =
-                        listResponseCaptor.getValue();
+                EventListResponse response = listResponseCaptor.getValue();
 
                 assertThat(response.getEventsList()).hasSize(1);
 
@@ -925,6 +935,233 @@ class EventGrpcServiceTest
         }
     }
 
+    // --------------------------------------------------
+    // getEventDetails
+    // --------------------------------------------------
+
+    @Nested
+    @DisplayName("getEventDetails")
+    class GetEventDetails {
+
+        private GetEventDetailsRequest request;
+
+        @BeforeEach
+        void setUp() {
+            request = GetEventDetailsRequest.newBuilder()
+                    .setEventId(1L)
+                    .build();
+        }
+
+        @Nested
+        class GivenExistingEvent {
+
+            @Test
+            void returnsMappedEventDetails() {
+                Event event = createEvent(1L);
+
+                LocalDateTime signupTime1 =
+                        LocalDateTime.parse("2026-12-01T10:00:00");
+
+                LocalDateTime signupTime2 =
+                        LocalDateTime.parse("2026-12-01T11:00:00");
+
+                LocalDateTime signupTime3 =
+                        LocalDateTime.parse("2026-12-01T12:00:00");
+
+                LocalDateTime signupTime4 =
+                        LocalDateTime.parse("2026-12-01T13:00:00");
+
+                List<Participates> signedUpParticipations = List.of(
+                        createParticipation(event, 10L, ParticipationStatus.SIGNED_UP, signupTime1),
+                        createParticipation(event, 20L, ParticipationStatus.SIGNED_UP, signupTime2)
+                );
+
+                List<Participates> waitingListParticipations = List.of(
+                        createParticipation(event, 30L, ParticipationStatus.WAITING_LIST, signupTime3),
+                        createParticipation(event, 40L, ParticipationStatus.WAITING_LIST, signupTime4)
+                );
+
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.of(event));
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
+                        .thenReturn(signedUpParticipations);
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.WAITING_LIST))
+                        .thenReturn(waitingListParticipations);
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                verify(detailsObserver)
+                        .onNext(detailsResponseCaptor.capture());
+
+                EventDetailsResponse response =
+                        detailsResponseCaptor.getValue();
+
+                assertAll(
+                        // Event fields
+                        () -> assertThat(response.getEventId())
+                                .isEqualTo(event.getId()),
+
+                        () -> assertThat(response.getTitle())
+                                .isEqualTo(event.getTitle()),
+
+                        () -> assertThat(response.getShortDescription())
+                                .isEqualTo(event.getShortDescription()),
+
+                        () -> assertThat(response.getLongDescription())
+                                .isEqualTo(event.getLongDescription()),
+
+                        () -> assertThat(response.getLocation())
+                                .isEqualTo(event.getLocation()),
+
+                        () -> assertThat(response.getMaxParticipants())
+                                .isEqualTo(event.getMaxParticipants()),
+
+                        () -> assertThat(response.getDateTime())
+                                .isEqualTo(event.getDateTime().toString()),
+
+                        () -> assertThat(response.getHostIdsList())
+                                .containsExactlyInAnyOrder(1L, 2L),
+
+                        // Participation fields
+                        () -> assertThat(response.getParticipantCount())
+                                .isEqualTo(2L),
+
+                        // Signed-up users
+                        () -> assertThat(response.getSignedUpUsersList())
+                                .extracting(ParticipantDetails::getUserId)
+                                .containsExactly(10L, 20L),
+
+                        () -> assertThat(response.getSignedUpUsersList())
+                                .extracting(ParticipantDetails::getSignupTime)
+                                .containsExactly(
+                                        signupTime1.toString(),
+                                        signupTime2.toString()),
+
+                        () -> assertThat(response.getSignedUpUsersList())
+                                .allSatisfy(participant ->
+                                        assertThat(participant.getPlaceOnWaitingList())
+                                                .isZero()),
+
+                        // Waiting-list users
+                        () -> assertThat(response.getWaitingListUsersList())
+                                .extracting(ParticipantDetails::getUserId)
+                                .containsExactly(30L, 40L),
+
+                        () -> assertThat(response.getWaitingListUsersList())
+                                .extracting(ParticipantDetails::getSignupTime)
+                                .containsExactly(
+                                        signupTime3.toString(),
+                                        signupTime4.toString()),
+
+                        () -> assertThat(response.getWaitingListUsersList())
+                                .extracting(ParticipantDetails::getPlaceOnWaitingList)
+                                .containsExactly(1, 2),
+
+                        // StreamObserver
+                        () -> verify(detailsObserver).onCompleted(),
+
+                        () -> verify(detailsObserver, never())
+                                .onError(any())
+                );
+
+                verify(eventService).getEventById(1L);
+
+                verify(participationService).getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP);
+
+                verify(participationService).getParticipationsByStatus(
+                        1L, ParticipationStatus.WAITING_LIST);
+            }
+
+            @Test
+            void returnsEmptyParticipationListsWhenNoUsersExist() {
+                Event event = createEvent(1L);
+
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.of(event));
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
+                        .thenReturn(List.of());
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.WAITING_LIST))
+                        .thenReturn(List.of());
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                verify(detailsObserver)
+                        .onNext(detailsResponseCaptor.capture());
+
+                EventDetailsResponse response =
+                        detailsResponseCaptor.getValue();
+
+                assertAll(
+                        () -> assertThat(response.getParticipantCount())
+                                .isZero(),
+
+                        () -> assertThat(response.getSignedUpUsersList())
+                                .isEmpty(),
+
+                        () -> assertThat(response.getWaitingListUsersList())
+                                .isEmpty(),
+
+                        () -> verify(detailsObserver).onCompleted()
+                );
+            }
+        }
+
+        @Nested
+        class GivenNonExistingEvent {
+
+            @Test
+            void returnsNotFound() {
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.empty());
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                assertError(
+                        detailsObserver,
+                        Status.Code.NOT_FOUND
+                );
+
+                verifyNoInteractions(participationService);
+            }
+        }
+
+        @Nested
+        class GivenServiceFailure {
+
+            @Test
+            void mapsUnexpectedExceptionToInternal() {
+                Event event = createEvent(1L);
+
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.of(event));
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
+                        .thenThrow(new RuntimeException("Database failure"));
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                assertError(
+                        detailsObserver,
+                        Status.Code.INTERNAL
+                );
+            }
+        }
+    }
+
+    // --------------------------------------------------
+    // Helpers
+    // --------------------------------------------------
+
     private void assertError(
             StreamObserver<?> observer,
             Status.Code expectedCode)
@@ -972,5 +1209,23 @@ class EventGrpcServiceTest
         event.setHostIds(new HashSet<>(Set.of(1L, 2L)));
 
         return event;
+    }
+
+    private Participates createParticipation(
+            Event event,
+            Long userId,
+            ParticipationStatus status,
+            LocalDateTime signupTime) {
+
+        Participates participation = new Participates();
+
+        participation.setEvent(event);
+        participation.setUserId(userId);
+        participation.setStatus(status);
+
+        ReflectionTestUtils.setField(
+                participation, "signupTime", signupTime);
+
+        return participation;
     }
 }

@@ -55,13 +55,6 @@ nav > .page-container.flex-between {
     padding-block: 0;
 }
 
-.avatar {
-    width: 40px;
-    height: 40px;
-    border: 0;
-    background: linear-gradient(90deg, var(--color-accent), var(--color-primary));
-}
-
 .nav-links ::deep .link {
     position: relative;
     display: inline-flex;

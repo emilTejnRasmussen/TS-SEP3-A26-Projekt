@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Slf4j
@@ -58,6 +59,10 @@ public class EventService {
         }
 
         return eventRepository.findByHostIdsContaining(hostId);
+    }
+
+    public Optional<Event> getEventById(Long eventId) {
+        return eventRepository.findByIdWithHostIds(eventId);
     }
 
     @Transactional(readOnly = true)

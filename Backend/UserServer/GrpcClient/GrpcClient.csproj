@@ -8,7 +8,12 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\Shared\DTO\DTO.csproj"/>
-        <Protobuf Include="../../../Contracts/proto/event.proto" GrpcServices="Client"/>
+        <Protobuf Include="../../../Contracts/proto/event.proto"
+          GrpcServices="Client"
+          ProtoRoot="../../../Contracts/proto"/>
+        <Protobuf Include="../../../Contracts/proto/participation.proto"
+                GrpcServices="Client"
+                ProtoRoot="../../../Contracts/proto"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -61,7 +61,7 @@ public class FakeEventService : IEventService
         throw new NotImplementedException();
     }
 
-    public Task<EventResponse> GetEventByIdAsync(long id)
+    public Task<EventDetailsResponse> GetEventByIdAsync(long id, long? currentUserId)
     {
         throw new NotImplementedException();
     }

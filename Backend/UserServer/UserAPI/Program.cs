@@ -43,12 +43,14 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options => 
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddScoped<IParticipationService, ParticipationService>();
+
 builder.Services.AddScoped<IEventGrpcClient, EventGrpcClient>();
+builder.Services.AddScoped<IParticipationGrpcClient, ParticipationGrpcClient>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -58,6 +60,16 @@ builder.Services.AddScoped<ITokenService, JwtTokenService>();
 
 builder.Services
     .AddGrpcClient<Kin.Events.EventService.EventServiceClient>(
+        options =>
+        {
+            options.Address = new Uri(
+                builder.Configuration["Grpc:EventServer"]
+                ?? throw new InvalidOperationException(
+                    "EventServer address is missing."));
+        });
+
+builder.Services
+    .AddGrpcClient<Kin.Events.ParticipationService.ParticipationServiceClient>(
         options =>
         {
             options.Address = new Uri(
@@ -129,22 +141,25 @@ if (app.Environment.IsDevelopment())
     await dbContext.Database.MigrateAsync();
 }
 
-using (var scope = app.Services.CreateScope())
+if (!app.Environment.IsEnvironment("Testing"))
 {
-    var db = scope.ServiceProvider
-        .GetRequiredService<AppDbContext>();
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-    var connected = await db.Database.CanConnectAsync();
-    var connection = db.Database.GetDbConnection();
-    if (connected)
-    {
-        app.Logger.LogInformation("Connected to database {Database} on {Host}", connection.Database,
-            connection.DataSource);
-    }
-    else
-    {
-        app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
-            connection.DataSource);
+        var connected = await db.Database.CanConnectAsync();
+        var connection = db.Database.GetDbConnection();
+        if (connected)
+        {
+            app.Logger.LogInformation("Connected to database {Database} on {Host}", connection.Database,
+                connection.DataSource);
+        }
+        else
+        {
+            app.Logger.LogCritical("Could not connect to database {Database} on {Host}", connection.Database,
+                connection.DataSource);
+        }
     }
 }
 
@@ -168,3 +183,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

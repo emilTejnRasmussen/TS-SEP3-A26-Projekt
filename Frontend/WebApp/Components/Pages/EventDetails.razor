@@ -1,0 +1,599 @@
+@page "/events/{id:long}"
+
+@using System.Globalization
+@using System.Net
+@using DTO.Event
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IEventService EventService
+@inject IParticipationService ParticipationService
+@inject AuthenticationStateProvider AuthState
+@inject ILogger<EventDetails> Logger
+
+<PageTitle>@(eventDetails?.Title ?? "Eventdetaljer")</PageTitle>
+
+@if (eventDetails is not null)
+{
+    @* Statusbanner *@
+    @if (eventDetails.IsHost)
+    {
+        <div class="banner banner-host">
+            <p class="banner-content">Du er vært for dette event. Du kan se deltagerne.</p>
+        </div>
+    }
+    else if (HasEventStarted)
+    {
+        <div class="banner banner-full">
+            <p class="banner-content">
+                Eventet er startet. Tilmeldingen er lukket.
+            </p>
+        </div>
+    }
+    else if (eventDetails.IsSignedUp)
+    {
+        <div class="banner banner-joined">
+            <p class="banner-content">Du er tilmeldt dette event. Din plads er reserveret.</p>
+        </div>
+    }
+    else if (eventDetails.IsOnWaitingList)
+    {
+        <div class="banner banner-joined">
+            <p class="banner-content">
+                Du står på ventelisten som nummer @eventDetails.PlaceOnWaitingList.
+            </p>
+        </div>
+    }
+    else if (eventDetails.IsFullyBooked)
+    {
+        <div class="banner banner-full">
+            <p class="banner-content">Dette event er fuldt booket.</p>
+        </div>
+    }
+}
+
+<div class="page-container" lang="da">
+
+    @if (isLoading && eventDetails is null)
+    {
+        <p class="text-muted" role="status">Henter eventdetaljer...</p>
+    }
+    else if (error is not null && eventDetails is null)
+    {
+        <div class="surface card-body flex-column align-start gap-md">
+            <h1>Eventet kunne ikke indlæses</h1>
+
+            <p class="validation-message" role="alert">@error</p>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    @onclick="LoadEventAsync">
+                Prøv igen
+            </button>
+
+            <a href="/events" class="link link-primary">
+                Tilbage til events
+            </a>
+        </div>
+    }
+    else if (eventDetails is not null)
+    {
+        @if (actionMessage is not null)
+        {
+            <p class="text-primary" role="status">@actionMessage</p>
+        }
+
+        @if (actionError is not null)
+        {
+            <p class="validation-message" role="alert">@actionError</p>
+        }
+
+        <div class="grid grid-2-aside gap-xl">
+
+            @* Venstre kolonne *@
+            <main class="flex-column gap-xl">
+
+                @* Hovedinformation *@
+                <section class="card-body flex-column gap-md">
+
+                    <h1>@eventDetails.Title</h1>
+
+                    <p class="text-muted">
+                        @eventDetails.ShortDescription
+                    </p>
+
+                    <div class="grid event-info-grid gap-md">
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-calendar-heart text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Hvornår
+                                </span>
+
+                                <strong>
+                                    @eventDetails.DateTime.ToString(
+                                        "d. MMMM yyyy",
+                                        DanishCulture)
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-geo-alt text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Hvor
+                                </span>
+
+                                <strong>@eventDetails.Location</strong>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-person-circle text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Vært
+                                </span>
+
+                                @foreach (var host in eventDetails.Hosts)
+                                {
+                                    <strong>@host.Name</strong>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="grid grid-2-icon surface card-body">
+                            <div>
+                                <i class="bi bi-people text-primary" aria-hidden="true"></i>
+                            </div>
+                            <div class="flex-column gap-xs">
+                                <span class="text-muted text-small">
+                                    Deltagere
+                                </span>
+
+                                <strong>
+                                    @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
+                                </strong>
+
+                                <span class="text-muted text-small">
+                                    @eventDetails.AvailableSpots ledige pladser
+                                </span>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                @* Beskrivelse *@
+                <section class="card-body flex-column gap-md">
+                    <h2>Om eventet</h2>
+                    <p>@eventDetails.LongDescription</p>
+                </section>
+
+                @* Værter *@
+                <section class="surface card-body flex-column gap-md card-body-margin">
+                                        @foreach (var host in eventDetails.Hosts)
+                    {
+                        <div class="flex align-center gap-md">
+
+                            <button class="avatar rounded-full">
+                                <strong>@GetInitials(host.Name)</strong>
+                            </button>
+                            <div class="flex-column">
+                                <strong>@host.Name</strong>
+                                <span class="text-muted text-small">Vært for eventet</span>
+                            </div>
+
+                        </div>
+                    }
+                </section>
+
+                @* Deltagerliste – kun for værten *@
+                @if (eventDetails.IsHost && eventDetails.Participants is not null)
+                {
+                    <section class="surface card-body flex-column gap-md card-body-margin">
+
+                        <div class="flex-between flex-wrap gap-md">
+                            <h2>
+                                Deltagere (@eventDetails.ParticipantCount af @eventDetails.MaxParticipants)
+                            </h2>
+
+                            <span class="badge badge-primary">
+                                <i class="bi bi-unlock" aria-hidden="true"></i>
+                                Kun synlig for vært
+                            </span>
+                        </div>
+
+                        @if (eventDetails.Participants.Count == 0)
+                        {
+                            <p class="text-muted">
+                                Der er endnu ingen tilmeldte deltagere.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="grid grid-2 gap-md">
+
+                                @foreach (var participant in eventDetails.Participants)
+                                {
+                                    <div class="flex align-center gap-md">
+
+                                            <button class="avatar rounded-full">
+                                                <strong>@GetInitials(participant.Name)</strong>
+                                            </button>
+
+                                        <div class="flex-column">
+                                            <strong>@participant.Name</strong>
+
+                                            <span class="text-muted text-small">
+                                                Tilmeldt
+                                                @participant.SignupTime.ToString(
+                                                    "d. MMM yyyy",
+                                                    DanishCulture)
+                                            </span>
+                                        </div>
+
+                                    </div>
+                                }
+
+                            </div>
+                        }
+                    </section>
+                }
+
+            </main>
+
+            @* Højre kolonne *@
+            <aside class="flex-column gap-xl">
+
+                @* Tilmeldingskort *@
+                <section class="surface card-body flex-column gap-md">
+                    <p class="no-margin">Tilmelding</p>
+                    <div class="flex-between align-center gap-sm">
+                        <h3 class="no-margin">@eventDetails.AvailableSpots ledige pladser</h3>
+
+                        @if (eventDetails.IsHost)
+                        {
+                            <span class="badge badge-accent">Værtsfunktioner</span>
+                        }
+                    </div>
+
+                    <p class="text-muted text-small no-margin">
+                        @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
+                        er tilmeldt
+                    </p>
+
+                    <progress class="w-full"
+                              value="@eventDetails.ParticipantCount"
+                              max="@Math.Max(eventDetails.MaxParticipants, 1)">
+                    </progress>
+
+                    @if (eventDetails.IsHost)
+                    {
+                        <button class="btn btn-primary">
+                            Rediger event
+                        </button>
+                        <button class="btn btn-secondary">
+                            Aflys event
+                        </button>
+                        <p class="text-muted text-small">
+                            Ændringer sender automatisk en opdatering til de tilmeldte.
+                        </p>
+                    }
+                    else if (eventDetails.IsSignedUp)
+                    {
+                        <div class="flex align-center gap-sm">
+                            <i class="bi bi-check-circle text-primary"
+                               aria-hidden="true"></i>
+                            <strong>Du er tilmeldt</strong>
+                        </div>
+
+                        <p class="text-muted text-small">
+                            Din plads er reserveret.
+                        </p>
+
+                        <div class="flex align-center gap-sm">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            <span>@eventDetails.Location</span>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                disabled="@isProcessing"
+                                @onclick="CancelParticipationAsync">
+                            @(isProcessing ? "Afmelder..." : "Afmeld deltagelse")
+                        </button>
+                    }
+                    else if (eventDetails.IsOnWaitingList)
+                    {
+                        <strong>Du står på ventelisten</strong>
+
+                        <p class="text-muted text-small">
+                            Din placering er nummer
+                            @eventDetails.PlaceOnWaitingList.
+                        </p>
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                disabled="@isProcessing"
+                                @onclick="CancelParticipationAsync">
+                            @(isProcessing ? "Afmelder..." : "Forlad ventelisten")
+                        </button>
+                    }
+                    else if (HasEventStarted)
+                    {
+                        <div class="flex-column gap-sm">
+                            <strong>Tilmelding lukket</strong>
+
+                            <p class="text-muted text-small">
+                                Eventet er allerede startet, og det er derfor ikke længere
+                                muligt at tilmelde sig.
+                            </p>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    disabled>
+                                <i class="bi bi-lock" aria-hidden="true"></i>
+                                Tilmelding lukket
+                            </button>
+                        </div>
+                    }
+                    else if (eventDetails.IsFullyBooked)
+                    {
+                        <div class="flex-column gap-sm">
+                            <p class="text-accent">
+                                Alle pladser er taget.
+                            </p>
+
+                            <button type="button"
+                                    class="btn btn-primary"
+                                    @onclick="JoinEventAsync"
+                                    disabled="@isProcessing">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                Skriv mig på ventelisten
+                            </button>
+                        </div>
+                    }
+                    else if (!isAuthenticated)
+                    {
+                        <div class="flex-column gap-md">
+
+                            <p class="text-muted text-small">
+                                Log ind eller opret en bruger for at tilmelde dig.
+                            </p>
+
+                            <a href="/login" class="btn btn-primary">
+                                Log ind
+                            </a>
+
+                            <a href="/register" class="btn btn-outline">
+                                Opret bruger
+                            </a>
+
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="flex-column gap-md">
+
+                            <button type="button"
+                                    class="btn btn-primary"
+                                    disabled="@isProcessing"
+                                    @onclick="JoinEventAsync">
+                                @(isProcessing ? "Tilmeldes..." : "Tilmeld dig")
+                            </button>
+
+                        </div>
+                    }
+
+                </section>
+
+                @* Sikkerhedsinformation *@
+                <section class="surface card-body flex-column gap-md">
+
+                    <div class="grid grid-2-icon">
+                        <i class="bi bi-shield-check text-primary"
+                           aria-hidden="true"></i>
+
+                        <h4 class="no-margin">Trygt at mødes</h4>
+                    </div>
+
+                    <p class="text-muted text-small">
+                        Mød gerne op et offentligt sted, og kontakt værten,
+                        hvis noget føles forkert.
+                    </p>
+
+                </section>
+
+            </aside>
+
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public long Id { get; set; }
+
+    private static readonly CultureInfo DanishCulture =
+        CultureInfo.GetCultureInfo("da-DK");
+
+    private EventDetailsResponse? eventDetails;
+
+    private string? error;
+    private string? actionError;
+    private string? actionMessage;
+
+    private bool isLoading;
+    private bool isProcessing;
+    private bool isAuthenticated;
+    private bool HasEventStarted =>
+        eventDetails is not null &&
+        eventDetails.DateTime <= DateTime.UtcNow;
+
+    protected override Task OnParametersSetAsync()
+    {
+        return LoadEventAsync();
+    }
+
+    private async Task LoadEventAsync()
+    {
+        if (isLoading)
+            return;
+
+        isLoading = true;
+        error = null;
+        eventDetails = null;
+
+        try
+        {
+            var authState = await AuthState.GetAuthenticationStateAsync();
+
+            isAuthenticated =
+                authState.User.Identity?.IsAuthenticated == true;
+
+            eventDetails = await EventService.GetByIdAsync(Id);
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            error = "Eventet findes ikke eller er ikke længere tilgængeligt.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            error = "Event Service er ikke tilgængelig lige nu. Prøv igen senere.";
+        }
+        catch (ApiException e)
+        {
+            Logger.LogWarning(e, "Could not load event {EventId}", Id);
+            error = "Eventdetaljerne kunne ikke hentes. Prøv igen.";
+        }
+        catch (HttpRequestException e)
+        {
+            Logger.LogWarning(e, "Connection failed while loading event {EventId}", Id);
+            error = "Der kunne ikke oprettes forbindelse til serveren.";
+        }
+        catch (TaskCanceledException e)
+        {
+            Logger.LogWarning(e, "Timeout while loading event {EventId}", Id);
+            error = "Serveren svarede ikke i tide. Prøv igen.";
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Unexpected error while loading event {EventId}", Id);
+            error = "Der opstod en uventet fejl. Prøv igen.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task JoinEventAsync()
+    {
+        if (isProcessing || eventDetails is null || HasEventStarted)
+            return;
+
+        isProcessing = true;
+        actionError = null;
+        actionMessage = null;
+
+        try
+        {
+            await ParticipationService.JoinAsync(Id);
+
+            await LoadEventAsync();
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            actionError = "Din session er udløbet. Log ind igen for at tilmelde dig.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            actionError = "Eventet findes ikke længere.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
+        {
+            actionError = "Tilmeldingen kunne ikke gennemføres. Eventet kan være fuldt, startet, eller du kan allerede være tilmeldt.";
+
+            await LoadEventAsync();
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            actionError = "Tilmelding er midlertidigt utilgængelig. Prøv igen senere.";
+        }
+        catch (Exception e)
+        {
+            Logger.LogWarning(e, "Could not join event {EventId}", Id);
+            actionError = "Tilmeldingen mislykkedes. Prøv igen.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task CancelParticipationAsync()
+    {
+        if (isProcessing || eventDetails is null)
+            return;
+
+        isProcessing = true;
+        actionError = null;
+        actionMessage = null;
+
+        try
+        {
+            await ParticipationService.CancelAsync(Id);
+
+            await LoadEventAsync();
+
+            actionMessage = "Din deltagelse er nu afmeldt.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            actionError = "Din session er udløbet. Log ind igen.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            actionError = "Eventet findes ikke længere.";
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
+        {
+            actionError = "Afmeldingen kunne ikke gennemføres. Din deltagelse kan allerede være afmeldt.";
+
+            await LoadEventAsync();
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            actionError = "Afmelding er midlertidigt utilgængelig. Prøv igen senere.";
+        }
+        catch (Exception e)
+        {
+            Logger.LogWarning(e, "Could not cancel participation for event {EventId}", Id);
+            actionError = "Afmeldingen mislykkedes. Prøv igen.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "?";
+
+        return string.Join(
+            "",
+            name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Take(2)
+                .Select(part => part[0])
+        ).ToUpperInvariant();
+    }
+}

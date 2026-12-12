@@ -17,8 +17,8 @@ service EventService {
 
 enum EventStatus {
   EVENT_STATUS_UNSPECIFIED = 0;
-  ACTIVE = 1;
-  CANCELLED = 2;
+  EVENT_STATUS_ACTIVE = 1;
+  EVENT_STATUS_CANCELLED = 2;
 }
 
 // Create event

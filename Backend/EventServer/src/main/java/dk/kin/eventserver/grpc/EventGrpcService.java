@@ -433,8 +433,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     private EventStatus toGrpcStatus(
             dk.kin.eventserver.entities.EventStatus status) {
         return switch (status) {
-            case ACTIVE -> EventStatus.ACTIVE;
-            case CANCELLED -> EventStatus.CANCELLED;
+            case ACTIVE -> EventStatus.EVENT_STATUS_ACTIVE;
+            case CANCELLED -> EventStatus.EVENT_STATUS_CANCELLED;
         };
     }
 }

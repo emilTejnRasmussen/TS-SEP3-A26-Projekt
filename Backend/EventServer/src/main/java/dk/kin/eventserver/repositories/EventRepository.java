@@ -22,10 +22,6 @@ public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecific
     @Query("SELECT e FROM Event e WHERE e.id = :id")
     Optional<Event> findByIdForUpdate(@Param("id") Long id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT e FROM Event e WHERE e.id = :eventId")
-    Optional<Event> findByIdForUpdate(@Param("eventId") Long eventId);
-
     @EntityGraph(attributePaths = "hostIds")
     @Query("SELECT e FROM Event e WHERE e.id = :eventId")
     Optional<Event> findByIdWithHostIds(@Param("eventId") Long eventId);

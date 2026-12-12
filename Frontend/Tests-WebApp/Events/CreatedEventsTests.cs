@@ -45,6 +45,7 @@ public class CreatedEventsTests
             return CancelHandler(eventId);
         }
         public Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request) => throw new NotSupportedException();
+        public Task<EventDetailsResponse> GetByIdAsync(long id) => throw new NotSupportedException();
     }
 
     [SetUp]

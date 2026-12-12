@@ -26,6 +26,7 @@ public class EventCancellationButtonTests
         public Task<MyEventsResponse> GetMyEventsAsync() => throw new NotSupportedException();
         public Task<EventResponse> CreateAsync(CreateEventRequest request) => throw new NotSupportedException();
         public Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request) => throw new NotSupportedException();
+        public Task<EventDetailsResponse> GetByIdAsync(long id) => throw new NotSupportedException();
     }
 
     private sealed class ManualClock : TimeProvider

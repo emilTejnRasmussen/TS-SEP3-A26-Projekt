@@ -129,7 +129,7 @@ class EventGrpcServiceTest
                                 .isEqualTo(EVENT_ID),
 
                         () -> assertThat(response.getStatus())
-                                .isEqualTo(EventStatus.CANCELLED),
+                                .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED),
 
                         () -> assertThat(response.getTitle())
                                 .isEqualTo(event.getTitle()),
@@ -374,7 +374,7 @@ class EventGrpcServiceTest
                         () -> verify(createObserver).onCompleted(),
 
                         () -> assertThat(response.getStatus())
-                                .isEqualTo(EventStatus.ACTIVE),
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
 
                         () -> verify(createObserver, never()).onError(any())
                 );
@@ -601,7 +601,7 @@ class EventGrpcServiceTest
                     () -> verify(browseObserver).onCompleted(),
 
                     () -> assertThat(item.getStatus())
-                            .isEqualTo(EventStatus.ACTIVE),
+                            .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
 
                     () -> verify(browseObserver, never())
                             .onError(any())
@@ -839,7 +839,7 @@ class EventGrpcServiceTest
                                 .isEqualTo(event.getDateTime().toString()),
 
                         () -> assertThat(overview.getStatus())
-                                .isEqualTo(EventStatus.ACTIVE),
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
 
                         () -> verify(listObserver).onCompleted()
                 );
@@ -867,7 +867,7 @@ class EventGrpcServiceTest
                                 .isEqualTo(1L),
 
                         () -> assertThat(overview.getStatus())
-                                .isEqualTo(EventStatus.CANCELLED),
+                                .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED),
 
                         () -> verify(listObserver).onCompleted(),
 

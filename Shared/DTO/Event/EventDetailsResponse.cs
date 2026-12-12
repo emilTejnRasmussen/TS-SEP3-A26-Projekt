@@ -16,5 +16,6 @@ public record EventDetailsResponse(
     bool IsOnWaitingList,
     int PlaceOnWaitingList,
     bool IsFullyBooked,
-    List<ParticipantResponse>? Participants
+    List<ParticipantResponse>? Participants,
+    EventStatus Status
 );

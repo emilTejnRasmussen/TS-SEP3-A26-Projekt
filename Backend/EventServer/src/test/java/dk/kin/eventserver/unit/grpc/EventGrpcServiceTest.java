@@ -1110,8 +1110,36 @@ class EventGrpcServiceTest
                         () -> assertThat(response.getWaitingListUsersList())
                                 .isEmpty(),
 
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
                         () -> verify(detailsObserver).onCompleted()
                 );
+            }
+
+            @Test
+            void returnsCancelledStatusForCancelledEvent() {
+                Event event = createEvent(1L);
+                event.cancel();
+
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.of(event));
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
+                        .thenReturn(List.of());
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.WAITING_LIST))
+                        .thenReturn(List.of());
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                verify(detailsObserver)
+                        .onNext(detailsResponseCaptor.capture());
+
+                assertThat(detailsResponseCaptor.getValue().getStatus())
+                        .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED);
             }
         }
 

@@ -1,8 +1,11 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
 @using WebApp.Components.Components
+@implements IDisposable
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
+@inject NotificationState NotificationState
+@inject AuthenticationStateProvider AuthState
 
 <nav class="@(_menuOpen ? "menu-open" : null)" aria-label="Hovednavigation">
     <div class="page-container flex-between gap-lg">
@@ -61,6 +64,8 @@
                         Opret event
                     </NavLink>
 
+                    <NotificationBell />
+
                     <div class="relative">
                         <button class="avatar rounded-full"
                                 type="button"
@@ -96,13 +101,21 @@
 
 
         <!-- Mobile menu -->
-        <button class="btn btn-ghost show-mobile"
-                @onclick="ToggleMenu"
-                aria-label="Åbn eller luk navigation"
-                aria-expanded="@_menuOpen"
-                aria-controls="mobile-navigation">
-            ☰
-        </button>
+        <div class="flex align-center gap-sm show-mobile">
+            <AuthorizeView>
+                <Authorized>
+                    <NotificationBell OnClick="CloseMenu" />
+                </Authorized>
+            </AuthorizeView>
+
+            <button class="btn btn-ghost"
+                    @onclick="ToggleMenu"
+                    aria-label="Åbn eller luk navigation"
+                    aria-expanded="@_menuOpen"
+                    aria-controls="mobile-navigation">
+                ☰
+            </button>
+        </div>
     </div>
 
     @if (_menuOpen)
@@ -172,9 +185,29 @@
 
 @code {
 
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+        AuthState.AuthenticationStateChanged += HandleAuthenticationStateChanged;
+        await NotificationState.RefreshAsync();
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) =>
+        _ = InvokeAsync(NotificationState.RefreshAsync);
+
+    private void HandleAuthenticationStateChanged(Task<AuthenticationState> state) =>
+        _ = InvokeAsync(NotificationState.RefreshAsync);
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+        AuthState.AuthenticationStateChanged -= HandleAuthenticationStateChanged;
+    }
+
     private async Task LogoutAsync()
     {
         await AuthService.LogoutAsync();
+        NotificationState.SetUnreadCount(0);
         _profileOpen = false;
         CloseMenu();
         Navigation.NavigateTo("/");

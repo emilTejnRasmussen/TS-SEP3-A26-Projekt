@@ -175,6 +175,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .addAllWaitingListUsers(toParticipantDetails(
                             waitingListUsers,
                             ParticipationStatus.WAITING_LIST))
+                    .setStatus(toGrpcStatus(event.getStatus()))
                     .build();
 
             responseObserver.onNext(eventDetailsResponse);

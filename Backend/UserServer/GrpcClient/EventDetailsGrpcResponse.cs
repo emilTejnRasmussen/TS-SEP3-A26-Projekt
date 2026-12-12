@@ -1,3 +1,5 @@
+using DTO.Event;
+
 namespace GrpcClient;
 
 public record EventDetailsGrpcResponse(
@@ -11,5 +13,6 @@ public record EventDetailsGrpcResponse(
     List<long> HostIds,
     long ParticipantCount,
     List<ParticipantGrpcResponse> SignedUpUsers,
-    List<ParticipantGrpcResponse> WaitingListUsers
+    List<ParticipantGrpcResponse> WaitingListUsers,
+    EventStatus Status
 );

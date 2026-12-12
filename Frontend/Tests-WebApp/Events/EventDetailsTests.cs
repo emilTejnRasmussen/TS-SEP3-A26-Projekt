@@ -1,0 +1,166 @@
+using System.Security.Claims;
+using DTO.Event;
+using DTO.Participation;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using WebApp.Components.Pages;
+using WebApp.Services;
+
+namespace Tests_WebApp.Events;
+
+public class EventDetailsTests
+{
+    private const long EventId = 7;
+
+    private BunitContext ctx = null!;
+    private StubEventService events = null!;
+    private StubParticipationService participations = null!;
+
+    private sealed class StubAuthState : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(
+            new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "1")], "test"))));
+    }
+
+    private sealed class StubEventService : IEventService
+    {
+        public EventDetailsResponse Details { get; set; } = null!;
+        public List<long> CancelledIds { get; } = [];
+
+        public Task<EventDetailsResponse> GetByIdAsync(long id) => Task.FromResult(Details);
+
+        public Task<EventResponse> CancelAsync(long eventId)
+        {
+            CancelledIds.Add(eventId);
+            Details = Details with { Status = EventStatus.Cancelled };
+            return Task.FromResult(new EventResponse(
+                Details.Id, Details.Title, Details.ShortDescription, Details.LongDescription,
+                Details.Location, Details.MaxParticipants, Details.DateTime, [1], EventStatus.Cancelled));
+        }
+
+        public Task<EventResponse> CreateAsync(CreateEventRequest request) => throw new NotSupportedException();
+        public Task<MyEventsResponse> GetMyEventsAsync() => throw new NotSupportedException();
+        public Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request) => throw new NotSupportedException();
+    }
+
+    private sealed class StubParticipationService : IParticipationService
+    {
+        public int Calls { get; private set; }
+
+        public Task<ParticipationResponse> JoinAsync(long eventId)
+        {
+            Calls++;
+            return Task.FromResult(new ParticipationResponse(eventId, "SignedUp", 0));
+        }
+
+        public Task<ParticipationResponse> CancelAsync(long eventId)
+        {
+            Calls++;
+            return Task.FromResult(new ParticipationResponse(eventId, "Cancelled", 0));
+        }
+    }
+
+    [SetUp]
+    public void SetUp()
+    {
+        ctx = new BunitContext();
+        events = new StubEventService();
+        participations = new StubParticipationService();
+        ctx.Services.AddSingleton<IEventService>(events);
+        ctx.Services.AddSingleton<IParticipationService>(participations);
+        ctx.Services.AddSingleton<AuthenticationStateProvider>(new StubAuthState());
+        var module = ctx.JSInterop.SetupModule("./Components/Components/ConfirmationDialog.razor.js");
+        module.SetupVoid("show", _ => true).SetVoidResult();
+        module.SetupVoid("close", _ => true).SetVoidResult();
+    }
+
+    [TearDown]
+    public void TearDown() => ctx.Dispose();
+
+    private static EventDetailsResponse Details(
+        EventStatus status = EventStatus.Active,
+        bool isHost = false,
+        bool isSignedUp = false) =>
+        new(EventId, "Fællesspisning", "Kort", "Lang", "Aarhus", 10, DateTime.Now.AddDays(2),
+            [new HostResponse(1, "Vært Hansen")], 1, 9, isHost, isSignedUp, false, 0, false,
+            isHost ? [] : null, status);
+
+    private IRenderedComponent<EventDetails> Render() =>
+        ctx.Render<EventDetails>(parameters => parameters.Add(p => p.Id, EventId));
+
+    [Test]
+    public void HostOfActiveEvent_SeesWorkingCancelButton()
+    {
+        events.Details = Details(isHost: true);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Has.Count.EqualTo(1)));
+    }
+
+    [Test]
+    public void HostCancelsEventFromDetailsPage_PageShowsEventAsCancelled()
+    {
+        events.Details = Details(isHost: true);
+        var cut = Render();
+        cut.WaitForAssertion(() => cut.Find("button[aria-haspopup=dialog]"));
+
+        cut.Find("button[aria-haspopup=dialog]").Click();
+        cut.Find("dialog .btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(events.CancelledIds, Is.EqualTo(new[] { EventId }));
+            Assert.That(cut.Find(".banner-content").TextContent, Is.EqualTo("Dette event er aflyst."));
+            Assert.That(cut.Find("[role=status]").TextContent, Does.Contain("er aflyst"));
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void CancelledEvent_SignedUpUser_SeesCancelledStateWithoutParticipationButtons()
+    {
+        events.Details = Details(EventStatus.Cancelled, isSignedUp: true);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.Find(".banner-content").TextContent, Is.EqualTo("Dette event er aflyst."));
+            Assert.That(cut.Find(".badge").TextContent, Is.EqualTo("Aflyst"));
+            Assert.That(cut.Markup, Does.Not.Contain("Afmeld deltagelse"));
+            Assert.That(cut.Markup, Does.Not.Contain("Du er tilmeldt"));
+            Assert.That(cut.Markup, Does.Not.Contain("Tilmeld dig"));
+        });
+    }
+
+    [Test]
+    public void CancelledEvent_Host_SeesNoCancelOrEditButton()
+    {
+        events.Details = Details(EventStatus.Cancelled, isHost: true);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.Markup, Does.Contain("Eventet er aflyst"));
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+            Assert.That(cut.Markup, Does.Not.Contain("Rediger event"));
+        });
+    }
+
+    [Test]
+    public void ActiveEvent_SignedUpUser_StillSeesCancelParticipationButton()
+    {
+        events.Details = Details(isSignedUp: true);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.Markup, Does.Contain("Afmeld deltagelse"));
+            Assert.That(cut.Markup, Does.Not.Contain("Dette event er aflyst."));
+        });
+    }
+}

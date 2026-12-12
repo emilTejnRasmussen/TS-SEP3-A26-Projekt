@@ -112,7 +112,8 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
             isOnWaitingList,
             placeOnWaitingList,
             isFullyBooked,
-            participants
+            participants,
+            response.Status
         );
     }
 

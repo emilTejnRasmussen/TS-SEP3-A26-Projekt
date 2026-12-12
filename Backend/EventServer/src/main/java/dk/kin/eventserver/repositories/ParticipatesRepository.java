@@ -29,4 +29,9 @@ public interface ParticipatesRepository extends JpaRepository<Participates, Long
             Long eventId,
             ParticipationStatus status
     );
+
+    List<Participates> findByEvent_IdAndStatusIn(
+            Long eventId,
+            Collection<ParticipationStatus> statuses
+    );
 }

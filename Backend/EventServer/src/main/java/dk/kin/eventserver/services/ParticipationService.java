@@ -1,6 +1,8 @@
 package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventStatus;
+import dk.kin.eventserver.entities.NotificationType;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.repositories.EventRepository;
@@ -22,10 +24,15 @@ public class ParticipationService {
 
     private final ParticipatesRepository participatesRepository;
     private final EventRepository eventRepository;
+    private final NotificationService notificationService;
 
-    public ParticipationService(ParticipatesRepository participatesRepository, EventRepository eventRepository) {
+    public ParticipationService(
+            ParticipatesRepository participatesRepository,
+            EventRepository eventRepository,
+            NotificationService notificationService) {
         this.participatesRepository = participatesRepository;
         this.eventRepository = eventRepository;
+        this.notificationService = notificationService;
     }
 
     // PARTICIPATION CRUD
@@ -36,6 +43,7 @@ public class ParticipationService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
+        validateEventIsNotCancelled(event);
         validateUserIsNotHost(event, userId);
         validateEventHasNotStarted(event);
         validateUserIsNotAlreadyParticipating(eventId, userId);
@@ -77,6 +85,8 @@ public class ParticipationService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
+        validateEventIsNotCancelled(event);
+
         Participates participation = participatesRepository
                 .findByEvent_IdAndUserId(eventId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Participation not found"));
@@ -99,6 +109,12 @@ public class ParticipationService {
                 nextParticipant.setStatus(ParticipationStatus.SIGNED_UP);
 
                 participatesRepository.save(nextParticipant);
+
+                notificationService.notifyUser(
+                        event,
+                        nextParticipant.getUserId(),
+                        NotificationType.PROMOTED_FROM_WAITING_LIST
+                );
             }
         }
 
@@ -153,6 +169,14 @@ public class ParticipationService {
         if (event.getDateTime().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException(
                     "Event has already started."
+            );
+        }
+    }
+
+    public void validateEventIsNotCancelled(Event event) {
+        if (event.getStatus() == EventStatus.CANCELLED) {
+            throw new IllegalStateException(
+                    "Event has been cancelled."
             );
         }
     }

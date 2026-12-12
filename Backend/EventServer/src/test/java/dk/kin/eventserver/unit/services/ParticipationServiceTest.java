@@ -6,7 +6,9 @@ import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.repositories.ParticipatesRepository;
+import dk.kin.eventserver.services.NotificationService;
 import dk.kin.eventserver.services.ParticipationService;
+import dk.kin.eventserver.entities.NotificationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +46,9 @@ class ParticipationServiceTest {
 
     @Mock
     private EventRepository eventRepository;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ParticipationService participationService;
@@ -299,6 +304,23 @@ class ParticipationServiceTest {
             }
 
             @Test
+            @DisplayName("Rejects participation when event is cancelled")
+            void rejectsCancelledEvent() {
+                event.cancel();
+
+                when(eventRepository.findByIdForUpdate(EVENT_ID))
+                        .thenReturn(Optional.of(event));
+
+                assertThatThrownBy(() ->
+                        participationService.joinEvent(EVENT_ID, USER_ID))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("Event has been cancelled.");
+
+                verifyNoInteractions(participatesRepository);
+                verifyNoInteractions(notificationService);
+            }
+
+            @Test
             @DisplayName("Rejects user who already has an active participation")
             void rejectsExistingParticipation() {
                 when(eventRepository.findByIdForUpdate(EVENT_ID))
@@ -430,6 +452,10 @@ class ParticipationServiceTest {
 
                 assertThat(captor.getAllValues())
                         .containsExactly(firstWaiting, participation);
+
+                verify(notificationService).notifyUser(
+                        event, 20L, NotificationType.PROMOTED_FROM_WAITING_LIST);
+                verifyNoMoreInteractions(notificationService);
             }
 
             @Test
@@ -461,6 +487,7 @@ class ParticipationServiceTest {
                         .isEqualTo(ParticipationStatus.CANCELLED);
 
                 verify(participatesRepository).save(participation);
+                verifyNoInteractions(notificationService);
             }
 
             @Test
@@ -625,6 +652,20 @@ class ParticipationServiceTest {
                         .findByEvent_IdAndStatusOrderBySignupTimeAsc(
                                 anyLong(), any()
                         );
+            }
+
+            @Test
+            @DisplayName("Rejects cancellation and promotes no one when event is cancelled")
+            void rejectsCancellationWhenEventIsCancelled() {
+                event.cancel();
+
+                assertThatThrownBy(() ->
+                        participationService.cancelParticipation(EVENT_ID, USER_ID))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("Event has been cancelled.");
+
+                verifyNoInteractions(participatesRepository);
+                verifyNoInteractions(notificationService);
             }
         }
     }

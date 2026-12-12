@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package kin.events;
+
+import "event.proto";
+
+option java_multiple_files = true;
+option java_package = "dk.kin.eventserver.grpc";
+
+service NotificationService {
+  rpc GetNotifications (GetNotificationsRequest) returns (NotificationListResponse);
+  rpc GetUnreadCount (GetUnreadCountRequest) returns (UnreadCountResponse);
+  rpc MarkNotificationAsRead (MarkNotificationAsReadRequest) returns (NotificationItem);
+}
+
+enum NotificationType {
+  NOTIFICATION_TYPE_UNSPECIFIED = 0;
+  NOTIFICATION_TYPE_EVENT_CANCELLED = 1;
+  NOTIFICATION_TYPE_EVENT_UPDATED = 2;
+  NOTIFICATION_TYPE_PROMOTED_FROM_WAITING_LIST = 3;
+}
+
+message NotificationItem {
+  int64 id = 1;
+  int64 event_id = 2;
+  string event_title = 3;
+  EventStatus event_status = 4;
+  NotificationType type = 5;
+  string created_at = 6;
+  bool read = 7;
+}
+
+message GetNotificationsRequest {
+  int64 user_id = 1;
+}
+
+message NotificationListResponse {
+  repeated NotificationItem notifications = 1;
+  int32 unread_count = 2;
+}
+
+message GetUnreadCountRequest {
+  int64 user_id = 1;
+}
+
+message UnreadCountResponse {
+  int32 unread_count = 1;
+}
+
+message MarkNotificationAsReadRequest {
+  int64 notification_id = 1;
+  int64 user_id = 2;
+}

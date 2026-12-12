@@ -7,6 +7,8 @@ import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.services.EventService;
+import dk.kin.eventserver.services.NotificationService;
+import dk.kin.eventserver.entities.NotificationType;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
@@ -47,6 +49,9 @@ class EventServiceTest
 
     @Mock
     private ConstraintViolation<Event> violation;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private EventService eventService;
@@ -445,7 +450,9 @@ class EventServiceTest
                         () -> assertThat(result.getStatus())
                                 .isEqualTo(EventStatus.CANCELLED),
                         () -> verify(eventRepository)
-                                .findByIdForUpdate(EVENT_ID)
+                                .findByIdForUpdate(EVENT_ID),
+                        () -> verify(notificationService).notifyParticipants(
+                                event, NotificationType.EVENT_CANCELLED, HOST_ID)
                 );
             }
 
@@ -469,7 +476,9 @@ class EventServiceTest
                                 .isInstanceOf(ForbiddenOperationException.class),
 
                         () -> assertThat(event.getStatus())
-                                .isEqualTo(EventStatus.ACTIVE)
+                                .isEqualTo(EventStatus.ACTIVE),
+
+                        () -> verifyNoInteractions(notificationService)
                 );
             }
 

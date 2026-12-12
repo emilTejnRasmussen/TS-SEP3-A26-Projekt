@@ -4,6 +4,7 @@
 @using System.Net
 @using DTO.Event
 @using Microsoft.AspNetCore.Components.Authorization
+@using WebApp.Components.Components
 
 @inject IEventService EventService
 @inject IParticipationService ParticipationService
@@ -15,7 +16,13 @@
 @if (eventDetails is not null)
 {
     @* Statusbanner *@
-    @if (eventDetails.IsHost)
+    @if (IsCancelled)
+    {
+        <div class="banner banner-full">
+            <p class="banner-content">Dette event er aflyst.</p>
+        </div>
+    }
+    else if (eventDetails.IsHost)
     {
         <div class="banner banner-host">
             <p class="banner-content">Du er vært for dette event. Du kan se deltagerne.</p>
@@ -95,7 +102,14 @@
                 @* Hovedinformation *@
                 <section class="card-body flex-column gap-md">
 
-                    <h1>@eventDetails.Title</h1>
+                    <div class="flex align-center gap-sm flex-wrap">
+                        <h1>@eventDetails.Title</h1>
+
+                        @if (IsCancelled)
+                        {
+                            <span class="badge badge-neutral">Aflyst</span>
+                        }
+                    </div>
 
                     <p class="text-muted">
                         @eventDetails.ShortDescription
@@ -274,14 +288,26 @@
                               max="@Math.Max(eventDetails.MaxParticipants, 1)">
                     </progress>
 
-                    @if (eventDetails.IsHost)
+                    @if (IsCancelled)
+                    {
+                        <div class="flex-column gap-sm">
+                            <strong>Eventet er aflyst</strong>
+
+                            <p class="text-muted text-small">
+                                Det er ikke længere muligt at tilmelde eller afmelde sig.
+                            </p>
+                        </div>
+                    }
+                    else if (eventDetails.IsHost)
                     {
                         <button class="btn btn-primary">
                             Rediger event
                         </button>
-                        <button class="btn btn-secondary">
-                            Aflys event
-                        </button>
+                        <EventCancellationButton EventId="eventDetails.Id"
+                                                 Title="@eventDetails.Title"
+                                                 StartsAt="eventDetails.DateTime"
+                                                 Status="eventDetails.Status"
+                                                 OnCancelled="HandleEventCancelledAsync" />
                         <p class="text-muted text-small">
                             Ændringer sender automatisk en opdatering til de tilmeldte.
                         </p>
@@ -436,6 +462,8 @@
     private bool HasEventStarted =>
         eventDetails is not null &&
         eventDetails.DateTime <= DateTime.UtcNow;
+    private bool IsCancelled =>
+        eventDetails?.Status == EventStatus.Cancelled;
 
     protected override Task OnParametersSetAsync()
     {
@@ -496,7 +524,7 @@
 
     private async Task JoinEventAsync()
     {
-        if (isProcessing || eventDetails is null || HasEventStarted)
+        if (isProcessing || eventDetails is null || HasEventStarted || IsCancelled)
             return;
 
         isProcessing = true;
@@ -538,9 +566,19 @@
         }
     }
 
+    private async Task HandleEventCancelledAsync(EventResponse cancelled)
+    {
+        actionError = null;
+        actionMessage = null;
+
+        await LoadEventAsync();
+
+        actionMessage = $"Eventet \"{cancelled.Title}\" er aflyst.";
+    }
+
     private async Task CancelParticipationAsync()
     {
-        if (isProcessing || eventDetails is null)
+        if (isProcessing || eventDetails is null || IsCancelled)
             return;
 
         isProcessing = true;

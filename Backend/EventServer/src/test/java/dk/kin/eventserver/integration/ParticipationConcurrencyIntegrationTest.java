@@ -3,6 +3,7 @@ package dk.kin.eventserver.integration;
 import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
+import dk.kin.eventserver.integration.config.TestDatabaseConfiguration;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.repositories.ParticipatesRepository;
 import dk.kin.eventserver.services.ParticipationService;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.context.annotation.Import;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,8 +25,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@SpringBootTest(properties = {"spring.grpc.server.port=0"})
+@Import(TestDatabaseConfiguration.class)
 class ParticipationConcurrencyIntegrationTest {
 
     private static final Long USER_A = 10L;

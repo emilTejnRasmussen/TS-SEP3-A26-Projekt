@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using GrpcClient;
 using Moq;
+using Grpc.Core;
 
 namespace Tests_UserServer.Integration;
 
@@ -118,6 +119,37 @@ public class ParticipationControllerIntegrationTests
         Assert.That(
             response.StatusCode,
             Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [TestCase("join")]
+    [TestCase("cancel")]
+    public async Task Participation_WithCancelledEvent_ReturnsConflict(
+        string action)
+    {
+        const long eventId = 1;
+        const long userId = 42;
+
+        var exception = new RpcException(
+            new Status(
+                StatusCode.FailedPrecondition,
+                "Event is cancelled."));
+
+        factory.ParticipationClient
+            .Setup(x => x.JoinEventAsync(eventId, userId))
+            .ThrowsAsync(exception);
+
+        factory.ParticipationClient
+            .Setup(x => x.CancelParticipationAsync(eventId, userId))
+            .ThrowsAsync(exception);
+
+        AuthenticateUser(userId);
+
+        var response = await client.PostAsync(
+            $"/api/v1/events/{eventId}/{action}", null);
+
+        Assert.That(
+            response.StatusCode,
+            Is.EqualTo(HttpStatusCode.Conflict));
     }
 
     [Test]

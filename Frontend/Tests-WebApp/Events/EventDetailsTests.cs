@@ -26,13 +26,17 @@ public class EventDetailsTests
     {
         public EventDetailsResponse Details { get; set; } = null!;
         public List<long> CancelledIds { get; } = [];
+        public int DetailsRequests { get; private set; }
 
-        public Task<EventDetailsResponse> GetByIdAsync(long id) => Task.FromResult(Details);
+        public Task<EventDetailsResponse> GetByIdAsync(long id)
+        {
+            DetailsRequests++;
+            return Task.FromResult(Details);
+        }
 
         public Task<EventResponse> CancelAsync(long eventId)
         {
             CancelledIds.Add(eventId);
-            Details = Details with { Status = EventStatus.Cancelled };
             return Task.FromResult(new EventResponse(
                 Details.Id, Details.Title, Details.ShortDescription, Details.LongDescription,
                 Details.Location, Details.MaxParticipants, Details.DateTime, [1], EventStatus.Cancelled));
@@ -115,6 +119,9 @@ public class EventDetailsTests
             Assert.That(cut.Find(".banner-content").TextContent, Is.EqualTo("Dette event er aflyst."));
             Assert.That(cut.Find("[role=status]").TextContent, Does.Contain("er aflyst"));
             Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+            Assert.That(cut.Find(".badge").TextContent, Is.EqualTo("Aflyst"));
+            Assert.That(cut.Markup, Does.Not.Contain("ledige pladser"));
+            Assert.That(events.DetailsRequests, Is.EqualTo(1));
         });
     }
 
@@ -132,6 +139,8 @@ public class EventDetailsTests
             Assert.That(cut.Markup, Does.Not.Contain("Afmeld deltagelse"));
             Assert.That(cut.Markup, Does.Not.Contain("Du er tilmeldt"));
             Assert.That(cut.Markup, Does.Not.Contain("Tilmeld dig"));
+            Assert.That(cut.Markup, Does.Not.Contain("ledige pladser"));
+            Assert.That(participations.Calls, Is.Zero);
         });
     }
 
@@ -161,6 +170,42 @@ public class EventDetailsTests
         {
             Assert.That(cut.Markup, Does.Contain("Afmeld deltagelse"));
             Assert.That(cut.Markup, Does.Not.Contain("Dette event er aflyst."));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EventWithUnspecifiedStatus_OffersNoParticipationOrCancellationActions(bool isHost)
+    {
+        events.Details = Details(EventStatus.Unspecified, isHost: isHost, isSignedUp: !isHost);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.Markup, Does.Contain("Ukendt status"));
+            Assert.That(cut.Markup, Does.Not.Contain("ledige pladser"));
+            Assert.That(cut.Markup, Does.Not.Contain("Afmeld deltagelse"));
+            Assert.That(cut.Markup, Does.Not.Contain("Tilmeld dig"));
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+            Assert.That(participations.Calls, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void EventStartedInLocalTime_ParticipationCancellationIsDisabled()
+    {
+        events.Details = Details(isSignedUp: true) with { DateTime = DateTime.Now.AddMinutes(-30) };
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.Find(".banner-content").TextContent, Does.Contain("Eventet er startet"));
+            var cancel = cut.FindAll("button").Single(button => button.TextContent.Contains("Afmeld deltagelse"));
+            Assert.That(cancel.HasAttribute("disabled"), Is.True);
+            Assert.That(cut.Markup, Does.Not.Contain("ledige pladser"));
+            Assert.That(participations.Calls, Is.Zero);
         });
     }
 }

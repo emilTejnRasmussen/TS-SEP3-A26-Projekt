@@ -43,7 +43,7 @@ public class ParticipationService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
-        validateEventIsNotCancelled(event);
+        validateEventIsActive(event);
         validateUserIsNotHost(event, userId);
         validateEventHasNotStarted(event);
         validateUserIsNotAlreadyParticipating(eventId, userId);
@@ -85,7 +85,7 @@ public class ParticipationService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
-        validateEventIsNotCancelled(event);
+        validateEventIsActive(event);
 
         Participates participation = participatesRepository
                 .findByEvent_IdAndUserId(eventId, userId)
@@ -173,17 +173,15 @@ public class ParticipationService {
         }
     }
 
-    public void validateEventIsNotCancelled(Event event) {
-        if (event.getStatus() == EventStatus.CANCELLED) {
-            throw new IllegalStateException(
-                    "Event has been cancelled."
-            );
-        }
-    }
-
     // Event must have free spots
     public boolean validateEventHasAvailableSpots(Event event) {
         return event.getMaxParticipants() > participatesRepository.countByEvent_IdAndStatus(event.getId(), ParticipationStatus.SIGNED_UP);
+    }
+
+    private void validateEventIsActive(Event event) {
+        if (event.getStatus() != EventStatus.ACTIVE) {
+            throw new IllegalStateException("Event is cancelled.");
+        }
     }
 
     // GETTERS

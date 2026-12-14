@@ -175,9 +175,12 @@
                                     @eventDetails.ParticipantCount af @eventDetails.MaxParticipants
                                 </strong>
 
-                                <span class="text-muted text-small">
-                                    @eventDetails.AvailableSpots ledige pladser
-                                </span>
+                                @if (IsActive && !HasEventStarted)
+                                {
+                                    <span class="text-muted text-small">
+                                        @eventDetails.AvailableSpots ledige pladser
+                                    </span>
+                                }
                             </div>
                         </div>
 
@@ -192,13 +195,14 @@
 
                 @* Værter *@
                 <section class="surface card-body flex-column gap-md card-body-margin">
-                                        @foreach (var host in eventDetails.Hosts)
+                    @foreach (var host in eventDetails.Hosts)
                     {
                         <div class="flex align-center gap-md">
 
                             <button class="avatar rounded-full">
                                 <strong>@GetInitials(host.Name)</strong>
                             </button>
+
                             <div class="flex-column">
                                 <strong>@host.Name</strong>
                                 <span class="text-muted text-small">Vært for eventet</span>
@@ -208,7 +212,7 @@
                     }
                 </section>
 
-                @* Deltagerliste – kun for værten *@
+                @* Deltagerliste, kun for værten *@
                 @if (eventDetails.IsHost && eventDetails.Participants is not null)
                 {
                     <section class="surface card-body flex-column gap-md card-body-margin">
@@ -238,9 +242,9 @@
                                 {
                                     <div class="flex align-center gap-md">
 
-                                            <button class="avatar rounded-full">
-                                                <strong>@GetInitials(participant.Name)</strong>
-                                            </button>
+                                        <button class="avatar rounded-full">
+                                            <strong>@GetInitials(participant.Name)</strong>
+                                        </button>
 
                                         <div class="flex-column">
                                             <strong>@participant.Name</strong>
@@ -269,10 +273,19 @@
                 @* Tilmeldingskort *@
                 <section class="surface card-body flex-column gap-md">
                     <p class="no-margin">Tilmelding</p>
-                    <div class="flex-between align-center gap-sm">
-                        <h3 class="no-margin">@eventDetails.AvailableSpots ledige pladser</h3>
 
-                        @if (eventDetails.IsHost)
+                    <div class="flex-between align-center gap-sm">
+                        <h3 class="no-margin">
+                            @(IsCancelled
+                                ? "Aflyst"
+                                : !IsActive
+                                    ? "Ukendt status"
+                                    : HasEventStarted
+                                        ? "Tilmelding lukket"
+                                        : $"{eventDetails.AvailableSpots} ledige pladser")
+                        </h3>
+
+                        @if (eventDetails.IsHost && IsActive)
                         {
                             <span class="badge badge-accent">Værtsfunktioner</span>
                         }
@@ -294,23 +307,29 @@
                             <strong>Eventet er aflyst</strong>
 
                             <p class="text-muted text-small">
-                                Det er ikke længere muligt at tilmelde eller afmelde sig.
+                                Det er ikke længere muligt at tilmelde sig
+                                eller ændre sin deltagelse.
                             </p>
                         </div>
                     }
+                    else if (!IsActive)
+                    {
+                        <p class="text-muted text-small">
+                            Eventets status er ikke tilgængelig.
+                        </p>
+                    }
                     else if (eventDetails.IsHost)
                     {
-                        <button class="btn btn-primary">
+                        <button type="button" class="btn btn-primary">
                             Rediger event
                         </button>
-                        <EventCancellationButton EventId="eventDetails.Id"
+
+                        <EventCancellationButton @key="eventDetails.Id"
+                                                 EventId="eventDetails.Id"
                                                  Title="@eventDetails.Title"
                                                  StartsAt="eventDetails.DateTime"
                                                  Status="eventDetails.Status"
-                                                 OnCancelled="HandleEventCancelledAsync" />
-                        <p class="text-muted text-small">
-                            Ændringer sender automatisk en opdatering til de tilmeldte.
-                        </p>
+                                                 OnCancelled="HandleCancelled" />
                     }
                     else if (eventDetails.IsSignedUp)
                     {
@@ -331,7 +350,7 @@
 
                         <button type="button"
                                 class="btn btn-outline"
-                                disabled="@isProcessing"
+                                disabled="@(isProcessing || HasEventStarted)"
                                 @onclick="CancelParticipationAsync">
                             @(isProcessing ? "Afmelder..." : "Afmeld deltagelse")
                         </button>
@@ -347,7 +366,7 @@
 
                         <button type="button"
                                 class="btn btn-outline"
-                                disabled="@isProcessing"
+                                disabled="@(isProcessing || HasEventStarted)"
                                 @onclick="CancelParticipationAsync">
                             @(isProcessing ? "Afmelder..." : "Forlad ventelisten")
                         </button>
@@ -459,11 +478,16 @@
     private bool isLoading;
     private bool isProcessing;
     private bool isAuthenticated;
+
     private bool HasEventStarted =>
         eventDetails is not null &&
-        eventDetails.DateTime <= DateTime.UtcNow;
+        eventDetails.DateTime <= DateTime.Now;
+
     private bool IsCancelled =>
         eventDetails?.Status == EventStatus.Cancelled;
+
+    private bool IsActive =>
+        eventDetails?.Status == EventStatus.Active;
 
     protected override Task OnParametersSetAsync()
     {
@@ -522,9 +546,25 @@
         }
     }
 
+    private void HandleCancelled(EventResponse updated)
+    {
+        if (eventDetails is null ||
+            eventDetails.Id != updated.Id ||
+            Id != updated.Id)
+            return;
+
+        eventDetails = eventDetails with
+        {
+            Status = updated.Status
+        };
+
+        actionError = null;
+        actionMessage = $"Eventet \"{updated.Title}\" er aflyst.";
+    }
+
     private async Task JoinEventAsync()
     {
-        if (isProcessing || eventDetails is null || HasEventStarted || IsCancelled)
+        if (isProcessing || eventDetails is null || !IsActive || HasEventStarted)
             return;
 
         isProcessing = true;
@@ -547,7 +587,7 @@
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
         {
-            actionError = "Tilmeldingen kunne ikke gennemføres. Eventet kan være fuldt, startet, eller du kan allerede være tilmeldt.";
+            actionError = "Tilmeldingen kunne ikke gennemføres. Eventet kan være fuldt, startet eller aflyst, eller du kan allerede være tilmeldt.";
 
             await LoadEventAsync();
         }
@@ -566,19 +606,9 @@
         }
     }
 
-    private async Task HandleEventCancelledAsync(EventResponse cancelled)
-    {
-        actionError = null;
-        actionMessage = null;
-
-        await LoadEventAsync();
-
-        actionMessage = $"Eventet \"{cancelled.Title}\" er aflyst.";
-    }
-
     private async Task CancelParticipationAsync()
     {
-        if (isProcessing || eventDetails is null || IsCancelled)
+        if (isProcessing || eventDetails is null || !IsActive || HasEventStarted)
             return;
 
         isProcessing = true;
@@ -603,7 +633,7 @@
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Conflict)
         {
-            actionError = "Afmeldingen kunne ikke gennemføres. Din deltagelse kan allerede være afmeldt.";
+            actionError = "Afmeldingen kunne ikke gennemføres. Eventet kan være startet eller aflyst, eller din deltagelse kan allerede være afmeldt.";
 
             await LoadEventAsync();
         }

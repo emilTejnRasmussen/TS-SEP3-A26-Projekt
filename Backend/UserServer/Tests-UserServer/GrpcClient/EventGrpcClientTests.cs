@@ -187,7 +187,33 @@ public class EventGrpcClientTests
             }
         }
         
-        
+        [TestFixture]
+        public class GetEventByIdAsync
+        {
+            [TestCase(Proto.EventStatus.Active, EventStatus.Active)]
+            [TestCase(Proto.EventStatus.Cancelled, EventStatus.Cancelled)]
+            [TestCase(Proto.EventStatus.Unspecified, EventStatus.Unspecified)]
+            public async Task MapsEventStatus(
+                Proto.EventStatus protoStatus,
+                EventStatus expectedStatus)
+            {
+                var grpcClient = new FakeEventServiceClient
+                {
+                    DetailsResponse = new Proto.EventDetailsResponse
+                    {
+                        EventId = 1,
+                        DateTime = "2030-01-01T12:00:00",
+                        Status = protoStatus
+                    }
+                };
+
+                var eventClient = new EventGrpcClient(grpcClient);
+
+                var result = await eventClient.GetEventByIdAsync(1);
+
+                Assert.That(result.Status, Is.EqualTo(expectedStatus));
+            }
+        }
 
         [TestFixture]
         public class GivenMultipleEvents : TestContext

@@ -1026,6 +1026,9 @@ class EventGrpcServiceTest
                         () -> assertThat(response.getHostIdsList())
                                 .containsExactlyInAnyOrder(1L, 2L),
 
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
                         // Participation fields
                         () -> assertThat(response.getParticipantCount())
                                 .isEqualTo(2L),
@@ -1118,7 +1121,7 @@ class EventGrpcServiceTest
             }
 
             @Test
-            void returnsCancelledStatusForCancelledEvent() {
+            void returnsCancelledEventDetails() {
                 Event event = createEvent(1L);
                 event.cancel();
 
@@ -1138,8 +1141,20 @@ class EventGrpcServiceTest
                 verify(detailsObserver)
                         .onNext(detailsResponseCaptor.capture());
 
-                assertThat(detailsResponseCaptor.getValue().getStatus())
-                        .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED);
+                EventDetailsResponse response =
+                        detailsResponseCaptor.getValue();
+
+                assertAll(
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED),
+
+                        () -> assertThat(response.getEventId())
+                                .isEqualTo(event.getId()),
+
+                        () -> verify(detailsObserver).onCompleted(),
+
+                        () -> verify(detailsObserver, never()).onError(any())
+                );
             }
         }
 

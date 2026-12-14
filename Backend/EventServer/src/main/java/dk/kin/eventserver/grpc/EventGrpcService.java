@@ -1,7 +1,6 @@
 package dk.kin.eventserver.grpc;
 
 import dk.kin.eventserver.entities.Event;
-import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;

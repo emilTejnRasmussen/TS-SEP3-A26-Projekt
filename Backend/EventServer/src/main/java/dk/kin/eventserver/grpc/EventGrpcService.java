@@ -1,7 +1,6 @@
 package dk.kin.eventserver.grpc;
 
 import dk.kin.eventserver.entities.Event;
-import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
@@ -168,6 +167,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .setMaxParticipants(event.getMaxParticipants())
                     .setDateTime(event.getDateTime().toString())
                     .addAllHostIds(event.getHostIds())
+                    .setStatus(toGrpcStatus(event.getStatus()))
                     .setParticipantCount(signedUpUsers.size())
                     .addAllSignedUpUsers(toParticipantDetails(
                             signedUpUsers,

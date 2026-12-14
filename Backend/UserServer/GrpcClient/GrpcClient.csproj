@@ -14,6 +14,9 @@
         <Protobuf Include="../../../Contracts/proto/participation.proto"
                 GrpcServices="Client"
                 ProtoRoot="../../../Contracts/proto"/>
+        <Protobuf Include="../../../Contracts/proto/notification.proto"
+                GrpcServices="Client"
+                ProtoRoot="../../../Contracts/proto"/>
     </ItemGroup>
 
     <ItemGroup>

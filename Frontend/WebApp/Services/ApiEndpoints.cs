@@ -21,4 +21,10 @@ public static class ApiEndpoints
 
     public static string CancelParticipation(long eventId) => $"{Events}/{eventId}/cancel";
 
+    public const string Notifications = Prefix + "Notifications";
+    public const string MyNotifications = Notifications + "/me";
+    public const string UnreadNotificationCount = MyNotifications + "/unread-count";
+
+    public static string MarkNotificationAsRead(long notificationId) => $"{Notifications}/{notificationId}/read";
+
 }

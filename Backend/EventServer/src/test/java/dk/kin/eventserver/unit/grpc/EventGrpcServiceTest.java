@@ -1113,6 +1113,9 @@ class EventGrpcServiceTest
                         () -> assertThat(response.getWaitingListUsersList())
                                 .isEmpty(),
 
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
                         () -> verify(detailsObserver).onCompleted()
                 );
             }

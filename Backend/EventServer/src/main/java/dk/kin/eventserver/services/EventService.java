@@ -1,6 +1,7 @@
 package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.NotificationType;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.repositories.EventRepository;
@@ -29,10 +30,15 @@ public class EventService {
 
     private final EventRepository eventRepository;
     private final Validator validator;
+    private final NotificationService notificationService;
 
-    public EventService(EventRepository eventRepository, Validator validator) {
+    public EventService(
+            EventRepository eventRepository,
+            Validator validator,
+            NotificationService notificationService) {
         this.eventRepository = eventRepository;
         this.validator = validator;
+        this.notificationService = notificationService;
     }
 
     public Event createEvent(Event event) {
@@ -113,6 +119,8 @@ public class EventService {
         }
 
         event.cancel();
+
+        notificationService.notifyParticipants(event, NotificationType.EVENT_CANCELLED, userId);
 
         log.info("Event cancelled. Event ID: {}, User ID: {}", eventId, userId);
 

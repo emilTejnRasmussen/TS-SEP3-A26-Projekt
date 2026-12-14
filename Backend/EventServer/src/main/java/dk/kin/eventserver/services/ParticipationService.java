@@ -2,6 +2,7 @@ package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.EventStatus;
+import dk.kin.eventserver.entities.NotificationType;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.repositories.EventRepository;
@@ -23,10 +24,15 @@ public class ParticipationService {
 
     private final ParticipatesRepository participatesRepository;
     private final EventRepository eventRepository;
+    private final NotificationService notificationService;
 
-    public ParticipationService(ParticipatesRepository participatesRepository, EventRepository eventRepository) {
+    public ParticipationService(
+            ParticipatesRepository participatesRepository,
+            EventRepository eventRepository,
+            NotificationService notificationService) {
         this.participatesRepository = participatesRepository;
         this.eventRepository = eventRepository;
+        this.notificationService = notificationService;
     }
 
     // PARTICIPATION CRUD
@@ -103,6 +109,12 @@ public class ParticipationService {
                 nextParticipant.setStatus(ParticipationStatus.SIGNED_UP);
 
                 participatesRepository.save(nextParticipant);
+
+                notificationService.notifyUser(
+                        event,
+                        nextParticipant.getUserId(),
+                        NotificationType.PROMOTED_FROM_WAITING_LIST
+                );
             }
         }
 

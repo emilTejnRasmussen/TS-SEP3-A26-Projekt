@@ -6,7 +6,9 @@ import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.repositories.ParticipatesRepository;
+import dk.kin.eventserver.services.NotificationService;
 import dk.kin.eventserver.services.ParticipationService;
+import dk.kin.eventserver.entities.NotificationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +46,9 @@ class ParticipationServiceTest {
 
     @Mock
     private EventRepository eventRepository;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ParticipationService participationService;
@@ -296,6 +301,7 @@ class ParticipationServiceTest {
                         .hasMessage("Event is cancelled.");
 
                 verifyNoInteractions(participatesRepository);
+                verifyNoInteractions(notificationService);
             }
 
             @Test
@@ -446,6 +452,10 @@ class ParticipationServiceTest {
 
                 assertThat(captor.getAllValues())
                         .containsExactly(firstWaiting, participation);
+
+                verify(notificationService).notifyUser(
+                        event, 20L, NotificationType.PROMOTED_FROM_WAITING_LIST);
+                verifyNoMoreInteractions(notificationService);
             }
 
             @Test
@@ -477,6 +487,7 @@ class ParticipationServiceTest {
                         .isEqualTo(ParticipationStatus.CANCELLED);
 
                 verify(participatesRepository).save(participation);
+                verifyNoInteractions(notificationService);
             }
 
             @Test
@@ -592,6 +603,7 @@ class ParticipationServiceTest {
                         .hasMessage("Event is cancelled.");
 
                 verifyNoInteractions(participatesRepository);
+                verifyNoInteractions(notificationService);
             }
 
             @Test
@@ -655,6 +667,7 @@ class ParticipationServiceTest {
                                 anyLong(), any()
                         );
             }
+
         }
     }
 

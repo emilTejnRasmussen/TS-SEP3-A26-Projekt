@@ -15,13 +15,13 @@ public class FakeEventServiceClient
     public Proto.BrowseEventsResponse BrowseResponse { get; set; } = new();
 
     public Exception? Failure { get; set; }
-    
+
     public Proto.CancelEventRequest? LastCancelRequest { get; private set; }
 
     public int CancelCalls { get; private set; }
 
     public Proto.EventResponse CancelResponse { get; set; } = new();
-    
+
     public Proto.EventDetailsResponse DetailsResponse { get; set; } = new();
 
     public override AsyncUnaryCall<Proto.EventListResponse>
@@ -69,7 +69,7 @@ public class FakeEventServiceClient
             () => { }
         );
     }
-    
+
     public override AsyncUnaryCall<Proto.EventResponse>
         CancelEventAsync(
             Proto.CancelEventRequest request,
@@ -92,7 +92,7 @@ public class FakeEventServiceClient
             () => { }
         );
     }
-    
+
     public override AsyncUnaryCall<Proto.EventDetailsResponse>
         GetEventDetailsAsync(
             Proto.GetEventDetailsRequest request,

@@ -167,7 +167,6 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .setMaxParticipants(event.getMaxParticipants())
                     .setDateTime(event.getDateTime().toString())
                     .addAllHostIds(event.getHostIds())
-                    .setStatus(toGrpcStatus(event.getStatus()))
                     .setParticipantCount(signedUpUsers.size())
                     .addAllSignedUpUsers(toParticipantDetails(
                             signedUpUsers,
@@ -175,6 +174,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                     .addAllWaitingListUsers(toParticipantDetails(
                             waitingListUsers,
                             ParticipationStatus.WAITING_LIST))
+                    .setStatus(toGrpcStatus(event.getStatus()))
                     .build();
 
             responseObserver.onNext(eventDetailsResponse);

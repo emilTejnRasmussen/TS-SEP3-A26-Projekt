@@ -535,23 +535,6 @@ public class EventServiceTests
                 });
             }
         }
-        
-        [TestFixture]
-        public class GivenEventStatus : TestContext
-        {
-            [TestCase(EventStatus.Active)]
-            [TestCase(EventStatus.Cancelled)]
-            public async Task ReturnsEventStatus(EventStatus status)
-            {
-                eventClient.EventDetails = CreateEvent(status: status);
-
-                var result = await eventService.GetEventByIdAsync(
-                    EventId,
-                    null);
-
-                Assert.That(result.Status, Is.EqualTo(status));
-            }
-        }
 
         [TestFixture]
         public class GivenEventCapacity : TestContext
@@ -611,6 +594,23 @@ public class EventServiceTests
                     Assert.That(result.AvailableSpots, Is.EqualTo(0));
                     Assert.That(result.IsFullyBooked, Is.True);
                 });
+            }
+        }
+
+        [TestFixture]
+        public class GivenEventStatus : TestContext
+        {
+            [TestCase(EventStatus.Active)]
+            [TestCase(EventStatus.Cancelled)]
+            public async Task ReturnsEventStatus(EventStatus status)
+            {
+                eventClient.EventDetails = CreateEvent(status: status);
+
+                var result = await eventService.GetEventByIdAsync(
+                    EventId,
+                    null);
+
+                Assert.That(result.Status, Is.EqualTo(status));
             }
         }
 

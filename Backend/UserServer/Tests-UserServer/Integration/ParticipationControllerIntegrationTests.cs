@@ -120,7 +120,7 @@ public class ParticipationControllerIntegrationTests
             response.StatusCode,
             Is.EqualTo(HttpStatusCode.Unauthorized));
     }
-    
+
     [TestCase("join")]
     [TestCase("cancel")]
     public async Task Participation_WithCancelledEvent_ReturnsConflict(

@@ -102,7 +102,14 @@
                 @* Hovedinformation *@
                 <section class="card-body flex-column gap-md">
 
-                    <h1>@eventDetails.Title</h1>
+                    <div class="flex align-center gap-sm flex-wrap">
+                        <h1>@eventDetails.Title</h1>
+
+                        @if (IsCancelled)
+                        {
+                            <span class="badge badge-neutral">Aflyst</span>
+                        }
+                    </div>
 
                     <p class="text-muted">
                         @eventDetails.ShortDescription

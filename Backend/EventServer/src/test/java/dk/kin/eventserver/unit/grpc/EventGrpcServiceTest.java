@@ -1,6 +1,7 @@
 package dk.kin.eventserver.unit.grpc;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventDetails;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
@@ -64,6 +65,9 @@ class EventGrpcServiceTest
 
     @Mock
     private StreamObserver<EventDetailsResponse> detailsObserver;
+
+    @Mock
+    private StreamObserver<EventResponse> updateObserver;
 
     @InjectMocks
     private EventGrpcService grpcService;
@@ -932,6 +936,199 @@ class EventGrpcServiceTest
 
                 verify(eventService).getManyEvents(0L);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("updateEvent")
+    class UpdateEvent {
+
+        private static final long EVENT_ID = 1L;
+        private static final long USER_ID = 1L;
+
+        private UpdateEventRequest request;
+        private EventDetails details;
+
+        @BeforeEach
+        void setUp() {
+            details = new EventDetails(
+                    "Updated event",
+                    "Updated short description",
+                    "Updated long description",
+                    "Aarhus",
+                    20,
+                    LocalDateTime.now().plusDays(2)
+            );
+
+            request = UpdateEventRequest.newBuilder()
+                    .setEventId(EVENT_ID)
+                    .setUserId(USER_ID)
+                    .setTitle(details.title())
+                    .setShortDescription(details.shortDescription())
+                    .setLongDescription(details.longDescription())
+                    .setLocation(details.location())
+                    .setMaxParticipants(details.maxParticipants())
+                    .setDateTime(details.dateTime().toString())
+                    .build();
+        }
+
+        @Test
+        void returnsUpdatedEventAndCompletesStream() {
+            Event event = createEvent(EVENT_ID);
+            event.updateDetails(details);
+
+            when(eventService.updateEvent(EVENT_ID, USER_ID, details))
+                    .thenReturn(event);
+
+            grpcService.updateEvent(request, updateObserver);
+
+            verify(updateObserver)
+                    .onNext(eventResponseCaptor.capture());
+
+            EventResponse response = eventResponseCaptor.getValue();
+
+            assertAll(
+                    () -> assertThat(response.getId())
+                            .isEqualTo(EVENT_ID),
+
+                    () -> assertThat(response.getTitle())
+                            .isEqualTo(details.title()),
+
+                    () -> assertThat(response.getShortDescription())
+                            .isEqualTo(details.shortDescription()),
+
+                    () -> assertThat(response.getLongDescription())
+                            .isEqualTo(details.longDescription()),
+
+                    () -> assertThat(response.getLocation())
+                            .isEqualTo(details.location()),
+
+                    () -> assertThat(response.getMaxParticipants())
+                            .isEqualTo(details.maxParticipants()),
+
+                    () -> assertThat(response.getDateTime())
+                            .isEqualTo(details.dateTime().toString()),
+
+                    () -> assertThat(response.getHostIdsList())
+                            .containsExactlyInAnyOrder(1L, 2L),
+
+                    () -> assertThat(response.getStatus())
+                            .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
+                    () -> verify(eventService)
+                            .updateEvent(EVENT_ID, USER_ID, details),
+
+                    () -> verify(updateObserver).onCompleted(),
+
+                    () -> verify(updateObserver, never()).onError(any())
+            );
+        }
+
+        @Test
+        void rejectsInvalidEventId() {
+            assertInvalidRequest(
+                    request.toBuilder().setEventId(0L).build()
+            );
+        }
+
+        @Test
+        void rejectsInvalidUserId() {
+            assertInvalidRequest(
+                    request.toBuilder().setUserId(0L).build()
+            );
+        }
+
+        @Test
+        void rejectsInvalidDateFormat() {
+            assertInvalidRequest(
+                    request.toBuilder().setDateTime("invalid").build()
+            );
+        }
+
+        @Test
+        void mapsMissingEventToNotFound() {
+            assertServiceFailure(
+                    new EventNotFoundException(EVENT_ID),
+                    Status.Code.NOT_FOUND
+            );
+        }
+
+        @Test
+        void mapsNonHostToPermissionDenied() {
+            assertServiceFailure(
+                    new ForbiddenOperationException("User is not a host"),
+                    Status.Code.PERMISSION_DENIED
+            );
+        }
+
+        @Test
+        void mapsInvalidDetailsToInvalidArgument() {
+            assertServiceFailure(
+                    new IllegalArgumentException("Invalid event details"),
+                    Status.Code.INVALID_ARGUMENT
+            );
+        }
+
+        @Test
+        void mapsConstraintViolationToInvalidArgument() {
+            assertServiceFailure(
+                    new ConstraintViolationException(Set.of()),
+                    Status.Code.INVALID_ARGUMENT
+            );
+        }
+
+        @Test
+        void mapsStartedEventToFailedPrecondition() {
+            assertServiceFailure(
+                    new IllegalStateException("Event has already started"),
+                    Status.Code.FAILED_PRECONDITION
+            );
+        }
+
+        @Test
+        void mapsCancelledEventToFailedPrecondition() {
+            assertServiceFailure(
+                    new IllegalStateException("Event is cancelled"),
+                    Status.Code.FAILED_PRECONDITION
+            );
+        }
+
+        @Test
+        void mapsInsufficientCapacityToFailedPrecondition() {
+            assertServiceFailure(
+                    new IllegalStateException("Insufficient capacity"),
+                    Status.Code.FAILED_PRECONDITION
+            );
+        }
+
+        @Test
+        void mapsUnexpectedExceptionToInternal() {
+            assertServiceFailure(
+                    new RuntimeException("Database failure"),
+                    Status.Code.INTERNAL
+            );
+        }
+
+        private void assertInvalidRequest(
+                UpdateEventRequest invalidRequest) {
+
+            grpcService.updateEvent(invalidRequest, updateObserver);
+
+            assertError(updateObserver, Status.Code.INVALID_ARGUMENT);
+
+            verifyNoInteractions(eventService);
+        }
+
+        private void assertServiceFailure(
+                RuntimeException exception,
+                Status.Code expectedCode) {
+
+            when(eventService.updateEvent(EVENT_ID, USER_ID, details))
+                    .thenThrow(exception);
+
+            grpcService.updateEvent(request, updateObserver);
+
+            assertError(updateObserver, expectedCode);
         }
     }
 

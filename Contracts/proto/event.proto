@@ -13,6 +13,7 @@ service EventService {
   rpc GetEventDetails (GetEventDetailsRequest) returns (EventDetailsResponse);
   rpc BrowseEvents (BrowseEventsRequest) returns (BrowseEventsResponse);
   rpc CancelEvent (CancelEventRequest) returns (EventResponse);
+  rpc UpdateEvent (UpdateEventRequest) returns (EventResponse);
 }
 
 enum EventStatus {
@@ -30,6 +31,18 @@ message CreateEventRequest {
   int32 max_participants = 5;
   string date_time = 6;
   repeated int64 host_ids = 7;
+}
+
+// Update event
+message UpdateEventRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
+  string title = 3;
+  string short_description = 4;
+  string long_description = 5;
+  string location = 6;
+  int32 max_participants = 7;
+  string date_time = 8;
 }
 
 message CancelEventRequest {

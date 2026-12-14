@@ -76,6 +76,30 @@ public class FakeEventServiceClient
         );
     }
 
+    public Proto.GetJoinedEventsRequest? LastJoinedRequest { get; private set; }
+
+    public override AsyncUnaryCall<Proto.EventListResponse>
+        GetJoinedEventsAsync(
+            Proto.GetJoinedEventsRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default)
+    {
+        LastJoinedRequest = request.Clone();
+
+        var responseTask = Failure is null
+            ? Task.FromResult(Response)
+            : Task.FromException<Proto.EventListResponse>(Failure);
+
+        return new AsyncUnaryCall<Proto.EventListResponse>(
+            responseTask,
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { }
+        );
+    }
+
     public override AsyncUnaryCall<Proto.BrowseEventsResponse>
         BrowseEventsAsync(
             Proto.BrowseEventsRequest request,

@@ -144,6 +144,46 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     }
 
     @Override
+    public void getJoinedEvents(
+            GetJoinedEventsRequest request,
+            StreamObserver<EventListResponse> responseObserver) {
+        try {
+            if (request.getUserId() <= 0) {
+                throw new IllegalArgumentException("User ID must be positive");
+            }
+
+            List<Event> events = eventService.getJoinedEvents(request.getUserId());
+
+            EventListResponse.Builder response = EventListResponse.newBuilder();
+
+            for (Event event : events) {
+                response.addEvents(toEventOverviewResponse(event));
+            }
+
+            responseObserver.onNext(response.build());
+            responseObserver.onCompleted();
+
+        } catch (IllegalArgumentException e) {
+            log.debug("Joined events request rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while retrieving joined events", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
+    @Override
     public void getEventDetails(
             GetEventDetailsRequest request,
             StreamObserver<EventDetailsResponse> responseObserver) {

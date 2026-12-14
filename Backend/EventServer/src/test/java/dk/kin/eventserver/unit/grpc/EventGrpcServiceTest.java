@@ -1420,6 +1420,88 @@ class EventGrpcServiceTest
         );
     }
 
+    @Nested
+    @DisplayName("getJoinedEvents")
+    class GetJoinedEvents
+    {
+
+        @Test
+        void passesUserIdToServiceAndMapsEvents()
+        {
+            GetJoinedEventsRequest request = GetJoinedEventsRequest.newBuilder()
+                    .setUserId(7L)
+                    .build();
+
+            when(eventService.getJoinedEvents(7L))
+                    .thenReturn(List.of(createEvent(1L), createEvent(2L)));
+
+            grpcService.getJoinedEvents(request, listObserver);
+
+            verify(listObserver).onNext(listResponseCaptor.capture());
+
+            assertAll(
+                    () -> verify(eventService).getJoinedEvents(7L),
+                    () -> assertThat(listResponseCaptor.getValue().getEventsList())
+                            .extracting(EventOverviewResponse::getId)
+                            .containsExactly(1L, 2L),
+                    () -> assertThat(listResponseCaptor.getValue().getEvents(0).getTitle())
+                            .isEqualTo("Test event"),
+                    () -> verify(listObserver).onCompleted(),
+                    () -> verify(listObserver, never()).onError(any())
+            );
+        }
+
+        @Test
+        void returnsEmptyResponseWhenUserHasNotJoinedAnyEvents()
+        {
+            when(eventService.getJoinedEvents(7L)).thenReturn(List.of());
+
+            grpcService.getJoinedEvents(
+                    GetJoinedEventsRequest.newBuilder().setUserId(7L).build(),
+                    listObserver);
+
+            verify(listObserver).onNext(listResponseCaptor.capture());
+
+            assertAll(
+                    () -> assertThat(listResponseCaptor.getValue().getEventsList()).isEmpty(),
+                    () -> verify(listObserver).onCompleted()
+            );
+        }
+
+        @Test
+        void rejectsNonPositiveUserId()
+        {
+            grpcService.getJoinedEvents(
+                    GetJoinedEventsRequest.newBuilder().setUserId(0L).build(),
+                    listObserver);
+
+            verify(listObserver).onError(errorCaptor.capture());
+
+            assertAll(
+                    () -> assertThat(Status.fromThrowable(errorCaptor.getValue()).getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT),
+                    () -> verifyNoInteractions(eventService),
+                    () -> verify(listObserver, never()).onNext(any())
+            );
+        }
+
+        @Test
+        void returnsInternalWhenServiceFails()
+        {
+            when(eventService.getJoinedEvents(7L))
+                    .thenThrow(new RuntimeException("Database down"));
+
+            grpcService.getJoinedEvents(
+                    GetJoinedEventsRequest.newBuilder().setUserId(7L).build(),
+                    listObserver);
+
+            verify(listObserver).onError(errorCaptor.capture());
+
+            assertThat(Status.fromThrowable(errorCaptor.getValue()).getCode())
+                    .isEqualTo(Status.Code.INTERNAL);
+        }
+    }
+
     private CreateEventRequest createValidRequest()
     {
         return CreateEventRequest.newBuilder()

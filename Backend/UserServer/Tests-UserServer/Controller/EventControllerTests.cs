@@ -854,4 +854,112 @@ public class UpdateEvent
             }
         }
     }
+
+    [TestFixture]
+    public class GetJoinedEvents
+    {
+        private FakeEventService eventService = null!;
+        private EventsController controller = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            eventService = new FakeEventService();
+            controller = new EventsController(eventService);
+        }
+
+        private void AuthenticateUser(long userId)
+        {
+            var identity = new ClaimsIdentity(
+                [new Claim(JwtRegisteredClaimNames.Sub, userId.ToString(CultureInfo.InvariantCulture))],
+                "Test");
+
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
+            };
+        }
+
+        [TestCase(1L)]
+        [TestCase(42L)]
+        [TestCase(long.MaxValue)]
+        public async Task PassesAuthenticatedUserIdToService(long userId)
+        {
+            AuthenticateUser(userId);
+
+            await controller.GetJoinedEvents();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventService.LastJoinedUserId, Is.EqualTo(userId));
+                Assert.That(eventService.GetJoinedEventsCalls, Is.EqualTo(1));
+                Assert.That(eventService.GetMyEventsCalls, Is.Zero);
+            });
+        }
+
+        [Test]
+        public async Task ReturnsOkWithJoinedEvents()
+        {
+            AuthenticateUser(42L);
+            eventService.JoinedEvents = new MyEventsResponse(
+                [new EventOverviewResponse(1L, "Event 1", "Short description", "Aarhus",
+                    new DateTime(2030, 1, 2, 12, 0, 0), EventStatus.Active)],
+                []);
+
+            var result = await controller.GetJoinedEvents();
+
+            Assert.That(result, Is.TypeOf<OkObjectResult>());
+            var response = (OkObjectResult)result;
+            Assert.Multiple(() =>
+            {
+                Assert.That(response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+                Assert.That(response.Value, Is.SameAs(eventService.JoinedEvents));
+            });
+        }
+
+        [Test]
+        public async Task ReturnsOkWithEmptyListsWhenUserHasNotJoinedAnyEvents()
+        {
+            AuthenticateUser(42L);
+
+            var result = await controller.GetJoinedEvents();
+
+            var body = (MyEventsResponse)((OkObjectResult)result).Value!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(body.UpcomingEvents, Is.Empty);
+                Assert.That(body.PastEvents, Is.Empty);
+            });
+        }
+
+        [TestCase(0L)]
+        [TestCase(-1L)]
+        public void RejectsInvalidUserId(long userId)
+        {
+            AuthenticateUser(userId);
+
+            Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await controller.GetJoinedEvents());
+            Assert.That(eventService.GetJoinedEventsCalls, Is.Zero);
+        }
+
+        [Test]
+        public void PropagatesUnavailableEventServer()
+        {
+            AuthenticateUser(42L);
+            var failure = new RpcException(new Status(StatusCode.Unavailable, "Event server down"));
+            eventService.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(async () => await controller.GetJoinedEvents());
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+
+        [Test]
+        public void RequiresAuthorization()
+        {
+            var method = typeof(EventsController).GetMethod(nameof(EventsController.GetJoinedEvents))!;
+
+            Assert.That(method.IsDefined(typeof(AuthorizeAttribute), true), Is.True);
+        }
+    }
 }

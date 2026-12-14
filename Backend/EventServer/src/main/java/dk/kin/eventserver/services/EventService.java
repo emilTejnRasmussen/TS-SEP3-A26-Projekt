@@ -4,6 +4,7 @@ import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.EventDetails;
 import dk.kin.eventserver.entities.EventField;
 import dk.kin.eventserver.entities.NotificationType;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
 import dk.kin.eventserver.repositories.EventRepository;
@@ -69,6 +70,10 @@ public class EventService {
         }
 
         return eventRepository.findByHostIdsContaining(hostId);
+    }
+
+    public List<Event> getJoinedEvents(Long userId) {
+        return eventRepository.findByParticipant(userId, ParticipationStatus.SIGNED_UP);
     }
 
     public Optional<Event> getEventById(Long eventId) {

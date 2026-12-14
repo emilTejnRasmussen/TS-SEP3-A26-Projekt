@@ -978,4 +978,79 @@ public class UpdateEventAsync
             return item;
         }
     }
+
+    [TestFixture]
+    public class GetJoinedEventsAsync
+    {
+        private FakeEventGrpcClient eventClient = null!;
+        private EventService eventService = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            eventClient = new FakeEventGrpcClient();
+            eventService = new EventService(eventClient, new FakeUserRepository());
+        }
+
+        private static EventOverviewResponse CreateEvent(long id, DateTime dateTime, EventStatus status = EventStatus.Active) =>
+            new(id, $"Event {id}", "Short description", "Aarhus", dateTime, status);
+
+        [Test]
+        public async Task PassesUserIdToGrpcClient()
+        {
+            await eventService.GetJoinedEventsAsync(42L);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventClient.LastJoinedUserId, Is.EqualTo(42L));
+                Assert.That(eventClient.GetJoinedCalls, Is.EqualTo(1));
+                Assert.That(eventClient.GetManyCalls, Is.Zero);
+            });
+        }
+
+        [Test]
+        public async Task SortsUpcomingSoonestFirstAndPastMostRecentFirst()
+        {
+            var now = DateTime.Now;
+            eventClient.JoinedEvents =
+            [
+                CreateEvent(1L, now.AddDays(-5)),
+                CreateEvent(2L, now.AddDays(3)),
+                CreateEvent(3L, now.AddDays(-1)),
+                CreateEvent(4L, now.AddDays(1)),
+                CreateEvent(5L, now.AddDays(2), EventStatus.Cancelled)
+            ];
+
+            var result = await eventService.GetJoinedEventsAsync(42L);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.UpcomingEvents.Select(e => e.Id), Is.EqualTo(new[] { 4L, 5L, 2L }));
+                Assert.That(result.PastEvents.Select(e => e.Id), Is.EqualTo(new[] { 3L, 1L }));
+            });
+        }
+
+        [Test]
+        public async Task ReturnsEmptyListsWhenUserHasNotJoinedAnyEvents()
+        {
+            var result = await eventService.GetJoinedEventsAsync(42L);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.UpcomingEvents, Is.Empty);
+                Assert.That(result.PastEvents, Is.Empty);
+            });
+        }
+
+        [Test]
+        public void PropagatesUnavailableEventServer()
+        {
+            var failure = new RpcException(new Status(StatusCode.Unavailable, "Event server down"));
+            eventClient.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(async () => await eventService.GetJoinedEventsAsync(42L));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+    }
 }

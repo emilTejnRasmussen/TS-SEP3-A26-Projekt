@@ -638,4 +638,65 @@ public class UpdateEventAsync
             }
         }
     }
+
+    [TestFixture]
+    public class GetJoinedAsync
+    {
+        private FakeEventServiceClient grpcClient = null!;
+        private EventGrpcClient eventClient = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            grpcClient = new FakeEventServiceClient();
+            eventClient = new EventGrpcClient(grpcClient);
+        }
+
+        [Test]
+        public async Task SetsUserIdInRequest()
+        {
+            await eventClient.GetJoinedAsync(42L);
+
+            Assert.That(grpcClient.LastJoinedRequest?.UserId, Is.EqualTo(42L));
+        }
+
+        [Test]
+        public async Task MapsEvents()
+        {
+            grpcClient.Response = new Proto.EventListResponse
+            {
+                Events =
+                {
+                    new Proto.EventOverviewResponse
+                    {
+                        Id = 7,
+                        Title = "Event 7",
+                        ShortDescription = "Short description",
+                        Location = "Aarhus",
+                        DateTime = "2030-01-01T12:00:00",
+                        Status = Proto.EventStatus.Cancelled
+                    }
+                }
+            };
+
+            var result = await eventClient.GetJoinedAsync(42L);
+
+            Assert.That(result, Is.EqualTo(new[]
+            {
+                new EventOverviewResponse(7, "Event 7", "Short description", "Aarhus",
+                    new DateTime(2030, 1, 1, 12, 0, 0), EventStatus.Cancelled)
+            }));
+        }
+
+        [Test]
+        public void PropagatesRpcException()
+        {
+            var failure = new RpcException(new Status(StatusCode.Unavailable, "Event server down"));
+            grpcClient.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(async () => await eventClient.GetJoinedAsync(42L));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+    }
 }

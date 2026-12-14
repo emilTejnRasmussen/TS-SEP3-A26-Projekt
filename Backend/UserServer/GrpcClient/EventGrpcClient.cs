@@ -70,16 +70,30 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
 
         var response = await client.GetManyEventsAsync(request);
 
-        return response.Events
-            .Select(e => new EventOverviewResponse(
-                e.Id,
-                e.Title,
-                e.ShortDescription,
-                e.Location,
-                DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture),
-                EventStatusMapper.FromProto(e.Status)
-            ))
-            .ToList();
+        return response.Events.Select(ToEventOverviewResponse).ToList();
+    }
+
+    public async Task<List<EventOverviewResponse>> GetJoinedAsync(long userId)
+    {
+        var response = await client.GetJoinedEventsAsync(
+            new Proto.GetJoinedEventsRequest
+            {
+                UserId = userId
+            });
+
+        return response.Events.Select(ToEventOverviewResponse).ToList();
+    }
+
+    private static EventOverviewResponse ToEventOverviewResponse(Proto.EventOverviewResponse e)
+    {
+        return new EventOverviewResponse(
+            e.Id,
+            e.Title,
+            e.ShortDescription,
+            e.Location,
+            DateTime.Parse(e.DateTime, CultureInfo.InvariantCulture),
+            EventStatusMapper.FromProto(e.Status)
+        );
     }
 
     public async Task<Proto.BrowseEventsResponse> BrowseEventsAsync(

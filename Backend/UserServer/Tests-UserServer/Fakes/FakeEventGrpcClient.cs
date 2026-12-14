@@ -70,6 +70,25 @@ public class FakeEventGrpcClient : IEventGrpcClient
         return Task.FromResult(Events);
     }
 
+    public List<EventOverviewResponse> JoinedEvents { get; set; } = [];
+
+    public long? LastJoinedUserId { get; private set; }
+
+    public int GetJoinedCalls { get; private set; }
+
+    public Task<List<EventOverviewResponse>> GetJoinedAsync(long userId)
+    {
+        GetJoinedCalls++;
+        LastJoinedUserId = userId;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<List<EventOverviewResponse>>(Failure);
+        }
+
+        return Task.FromResult(JoinedEvents);
+    }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {

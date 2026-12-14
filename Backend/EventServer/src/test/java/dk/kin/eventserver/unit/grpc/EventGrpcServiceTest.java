@@ -1026,6 +1026,9 @@ class EventGrpcServiceTest
                         () -> assertThat(response.getHostIdsList())
                                 .containsExactlyInAnyOrder(1L, 2L),
 
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
                         // Participation fields
                         () -> assertThat(response.getParticipantCount())
                                 .isEqualTo(2L),
@@ -1111,6 +1114,43 @@ class EventGrpcServiceTest
                                 .isEmpty(),
 
                         () -> verify(detailsObserver).onCompleted()
+                );
+            }
+
+            @Test
+            void returnsCancelledEventDetails() {
+                Event event = createEvent(1L);
+                event.cancel();
+
+                when(eventService.getEventById(1L))
+                        .thenReturn(Optional.of(event));
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.SIGNED_UP))
+                        .thenReturn(List.of());
+
+                when(participationService.getParticipationsByStatus(
+                        1L, ParticipationStatus.WAITING_LIST))
+                        .thenReturn(List.of());
+
+                grpcService.getEventDetails(request, detailsObserver);
+
+                verify(detailsObserver)
+                        .onNext(detailsResponseCaptor.capture());
+
+                EventDetailsResponse response =
+                        detailsResponseCaptor.getValue();
+
+                assertAll(
+                        () -> assertThat(response.getStatus())
+                                .isEqualTo(EventStatus.EVENT_STATUS_CANCELLED),
+
+                        () -> assertThat(response.getEventId())
+                                .isEqualTo(event.getId()),
+
+                        () -> verify(detailsObserver).onCompleted(),
+
+                        () -> verify(detailsObserver, never()).onError(any())
                 );
             }
         }

@@ -113,4 +113,5 @@ message EventDetailsResponse {
   int64 participant_count = 9;
   repeated ParticipantDetails signed_up_users = 10;
   repeated ParticipantDetails waiting_list_users = 11;
+  EventStatus status = 12;
 }

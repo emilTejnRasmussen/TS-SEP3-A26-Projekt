@@ -283,6 +283,22 @@ class ParticipationServiceTest {
             }
 
             @Test
+            @DisplayName("Rejects participation in cancelled event")
+            void rejectsCancelledEvent() {
+                event.cancel();
+
+                when(eventRepository.findByIdForUpdate(EVENT_ID))
+                        .thenReturn(Optional.of(event));
+
+                assertThatThrownBy(() ->
+                        participationService.joinEvent(EVENT_ID, USER_ID))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("Event is cancelled.");
+
+                verifyNoInteractions(participatesRepository);
+            }
+
+            @Test
             @DisplayName("Rejects participation when event has started")
             void rejectsStartedEvent() {
                 event.setDateTime(LocalDateTime.now().minusMinutes(1));
@@ -563,6 +579,19 @@ class ParticipationServiceTest {
                         );
 
                 verify(participatesRepository, never()).save(any());
+            }
+
+            @Test
+            @DisplayName("Rejects cancellation of participation in cancelled event")
+            void rejectsCancelledEvent() {
+                event.cancel();
+
+                assertThatThrownBy(() ->
+                        participationService.cancelParticipation(EVENT_ID, USER_ID))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("Event is cancelled.");
+
+                verifyNoInteractions(participatesRepository);
             }
 
             @Test

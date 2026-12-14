@@ -1,6 +1,7 @@
 package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventStatus;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.exceptions.ResourceNotFoundException;
 import dk.kin.eventserver.repositories.EventRepository;
@@ -36,6 +37,7 @@ public class ParticipationService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
 
+        validateEventIsActive(event);
         validateUserIsNotHost(event, userId);
         validateEventHasNotStarted(event);
         validateUserIsNotAlreadyParticipating(eventId, userId);
@@ -76,6 +78,8 @@ public class ParticipationService {
     public void cancelParticipation(Long eventId, Long userId) {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+
+        validateEventIsActive(event);
 
         Participates participation = participatesRepository
                 .findByEvent_IdAndUserId(eventId, userId)
@@ -160,6 +164,12 @@ public class ParticipationService {
     // Event must have free spots
     public boolean validateEventHasAvailableSpots(Event event) {
         return event.getMaxParticipants() > participatesRepository.countByEvent_IdAndStatus(event.getId(), ParticipationStatus.SIGNED_UP);
+    }
+
+    private void validateEventIsActive(Event event) {
+        if (event.getStatus() != EventStatus.ACTIVE) {
+            throw new IllegalStateException("Event is cancelled.");
+        }
     }
 
     // GETTERS

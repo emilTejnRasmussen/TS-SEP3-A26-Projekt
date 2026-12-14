@@ -123,6 +123,27 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
 
         return ToEventResponse(response);
     }
+    
+    public async Task<EventResponse> UpdateEventAsync(long eventId, long userId, UpdateEventRequest request)
+    {
+        var grpcRequest = new Proto.UpdateEventRequest
+        {
+            EventId = eventId,
+            UserId = userId,
+            Title = request.Title,
+            ShortDescription = request.ShortDescription,
+            LongDescription = request.LongDescription ?? "",
+            Location = request.Location,
+            MaxParticipants = request.MaxParticipants,
+            DateTime = request.DateTime.ToString(
+                "yyyy-MM-dd'T'HH:mm:ss",
+                CultureInfo.InvariantCulture)
+        };
+
+        var response = await client.UpdateEventAsync(grpcRequest);
+
+        return ToEventResponse(response);
+    }
 
     private static EventResponse ToEventResponse(Proto.EventResponse response)
     {

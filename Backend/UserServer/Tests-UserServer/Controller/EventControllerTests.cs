@@ -41,6 +41,141 @@ public class EventsControllerTests
         }
 
         [TestFixture]
+public class UpdateEvent
+{
+    private FakeEventService eventService = null!;
+    private EventsController controller = null!;
+    private UpdateEventRequest request = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        eventService = new FakeEventService();
+        controller = new EventsController(eventService);
+
+        request = new UpdateEventRequest
+        {
+            Title = "Updated event",
+            ShortDescription = "Short description",
+            LongDescription = "Long description",
+            Location = "Aarhus",
+            MaxParticipants = 20,
+            DateTime = new DateTime(2030, 1, 1, 18, 0, 0)
+        };
+
+        eventService.UpdateResponse = new EventResponse(
+            Id: 17L,
+            Title: request.Title,
+            ShortDescription: request.ShortDescription,
+            LongDescription: request.LongDescription,
+            Location: request.Location,
+            MaxParticipants: request.MaxParticipants,
+            DateTime: request.DateTime,
+            HostIds: [1L],
+            Status: EventStatus.Active
+        );
+    }
+
+    private void AuthenticateUser(long userId)
+    {
+        var claims = new[]
+        {
+            new Claim(
+                JwtRegisteredClaimNames.Sub,
+                userId.ToString(CultureInfo.InvariantCulture))
+        };
+
+        var identity = new ClaimsIdentity(claims, "Test");
+
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(identity)
+            }
+        };
+    }
+
+    [TestCase(17L, 1L)]
+    [TestCase(42L, 2L)]
+    public async Task PassesAuthenticatedUserIdToService(
+        long eventId,
+        long userId)
+    {
+        AuthenticateUser(userId);
+
+        await controller.UpdateEvent(eventId, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(eventService.LastUpdatedEventId,
+                Is.EqualTo(eventId));
+
+            Assert.That(eventService.LastUpdatingUserId,
+                Is.EqualTo(userId));
+
+            Assert.That(eventService.LastUpdateRequest,
+                Is.SameAs(request));
+
+            Assert.That(eventService.UpdateCalls,
+                Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task ReturnsOkWithUpdatedEvent()
+    {
+        AuthenticateUser(1L);
+
+        var result = await controller.UpdateEvent(17L, request);
+
+        Assert.That(result, Is.TypeOf<OkObjectResult>());
+
+        var response = (OkObjectResult)result;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode,
+                Is.EqualTo(StatusCodes.Status200OK));
+
+            Assert.That(response.Value,
+                Is.SameAs(eventService.UpdateResponse));
+        });
+    }
+
+    [TestCase(StatusCode.InvalidArgument)]
+    [TestCase(StatusCode.NotFound)]
+    [TestCase(StatusCode.PermissionDenied)]
+    [TestCase(StatusCode.FailedPrecondition)]
+    [TestCase(StatusCode.Unavailable)]
+    public void PropagatesServiceFailure(StatusCode statusCode)
+    {
+        AuthenticateUser(1L);
+
+        var failure = new RpcException(
+            new Status(statusCode, "Event service failure"));
+
+        eventService.Failure = failure;
+
+        var exception = Assert.ThrowsAsync<RpcException>(
+            async () => await controller.UpdateEvent(17L, request));
+
+        Assert.That(exception, Is.SameAs(failure));
+    }
+
+    [Test]
+    public void RequiresAuthorization()
+    {
+        var method = typeof(EventsController)
+            .GetMethod(nameof(EventsController.UpdateEvent))!;
+
+        Assert.That(
+            method.IsDefined(typeof(AuthorizeAttribute), true),
+            Is.True);
+    }
+}
+        
+        [TestFixture]
         public class GivenNoHostId : TestContext
         {
             [Test]

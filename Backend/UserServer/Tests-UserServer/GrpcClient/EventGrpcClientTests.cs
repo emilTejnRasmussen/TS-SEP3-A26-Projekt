@@ -188,6 +188,115 @@ public class EventGrpcClientTests
         }
         
         [TestFixture]
+public class UpdateEventAsync
+{
+    private FakeEventServiceClient grpcClient = null!;
+    private EventGrpcClient eventClient = null!;
+    private UpdateEventRequest request = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        grpcClient = new FakeEventServiceClient();
+        eventClient = new EventGrpcClient(grpcClient);
+
+        request = new UpdateEventRequest
+        {
+            Title = "Updated event",
+            ShortDescription = "Updated short description",
+            LongDescription = "Updated long description",
+            Location = "Aarhus",
+            MaxParticipants = 20,
+            DateTime = new DateTime(2030, 1, 1, 18, 0, 0)
+        };
+
+        grpcClient.UpdateResponse = new Proto.EventResponse
+        {
+            Id = 17L,
+            Title = request.Title,
+            ShortDescription = request.ShortDescription,
+            LongDescription = request.LongDescription,
+            Location = request.Location,
+            MaxParticipants = request.MaxParticipants,
+            DateTime = "2030-01-01T18:00:00",
+            Status = Proto.EventStatus.Active
+        };
+
+        grpcClient.UpdateResponse.HostIds.AddRange(
+            new long[] { 1L, 2L });
+    }
+
+    [Test]
+    public async Task MapsRequestCorrectly()
+    {
+        await eventClient.UpdateEventAsync(17L, 1L, request);
+
+        var sent = grpcClient.LastUpdateRequest!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.EventId, Is.EqualTo(17L));
+            Assert.That(sent.UserId, Is.EqualTo(1L));
+            Assert.That(sent.Title, Is.EqualTo(request.Title));
+            Assert.That(sent.ShortDescription,
+                Is.EqualTo(request.ShortDescription));
+            Assert.That(sent.LongDescription,
+                Is.EqualTo(request.LongDescription));
+            Assert.That(sent.Location, Is.EqualTo(request.Location));
+            Assert.That(sent.MaxParticipants,
+                Is.EqualTo(request.MaxParticipants));
+            Assert.That(sent.DateTime,
+                Is.EqualTo("2030-01-01T18:00:00"));
+            Assert.That(grpcClient.UpdateCalls, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task MapsUpdatedEventResponse()
+    {
+        var result = await eventClient.UpdateEventAsync(
+            17L, 1L, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Id, Is.EqualTo(17L));
+            Assert.That(result.Title, Is.EqualTo(request.Title));
+            Assert.That(result.ShortDescription,
+                Is.EqualTo(request.ShortDescription));
+            Assert.That(result.LongDescription,
+                Is.EqualTo(request.LongDescription));
+            Assert.That(result.Location, Is.EqualTo(request.Location));
+            Assert.That(result.MaxParticipants,
+                Is.EqualTo(request.MaxParticipants));
+            Assert.That(result.DateTime, Is.EqualTo(request.DateTime));
+            Assert.That(result.HostIds,
+                Is.EquivalentTo(new long[] { 1L, 2L }));
+            Assert.That(result.Status, Is.EqualTo(EventStatus.Active));
+        });
+    }
+
+    [TestCase(StatusCode.InvalidArgument)]
+    [TestCase(StatusCode.NotFound)]
+    [TestCase(StatusCode.PermissionDenied)]
+    [TestCase(StatusCode.FailedPrecondition)]
+    [TestCase(StatusCode.Unavailable)]
+    [TestCase(StatusCode.Internal)]
+    public void PropagatesGrpcException(StatusCode statusCode)
+    {
+        var failure = new RpcException(
+            new Status(statusCode, "EventServer failure"));
+
+        grpcClient.Failure = failure;
+
+        var exception = Assert.ThrowsAsync<RpcException>(
+            async () => await eventClient.UpdateEventAsync(
+                17L, 1L, request));
+
+        Assert.That(exception, Is.SameAs(failure));
+    }
+}
+        
+        [TestFixture]
         public class GetEventByIdAsync
         {
             [TestCase(Proto.EventStatus.Active, EventStatus.Active)]

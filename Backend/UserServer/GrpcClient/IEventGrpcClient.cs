@@ -9,4 +9,5 @@ public interface IEventGrpcClient
     Task<List<EventOverviewResponse>> GetManyAsync(long? hostId = null);
     Task<Kin.Events.BrowseEventsResponse> BrowseEventsAsync(EventBrowseRequest request);
     Task<EventResponse> CancelEventAsync(long eventId, long userId);
+    Task<EventResponse> UpdateEventAsync(long eventId, long userId, UpdateEventRequest request);
 }

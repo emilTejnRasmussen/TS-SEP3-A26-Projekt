@@ -535,6 +535,96 @@ public class EventServiceTests
                 });
             }
         }
+        
+        [TestFixture]
+public class UpdateEventAsync
+{
+    private FakeEventGrpcClient eventClient = null!;
+    private EventService eventService = null!;
+    private UpdateEventRequest request = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        eventClient = new FakeEventGrpcClient();
+
+        eventService = new EventService(
+            eventClient,
+            new FakeUserRepository());
+
+        request = new UpdateEventRequest
+        {
+            Title = "Updated event",
+            ShortDescription = "Short description",
+            LongDescription = "Long description",
+            Location = "Aarhus",
+            MaxParticipants = 20,
+            DateTime = new DateTime(2030, 1, 1, 18, 0, 0)
+        };
+
+        eventClient.UpdateResponse = new EventResponse(
+            Id: 17L,
+            Title: request.Title,
+            ShortDescription: request.ShortDescription,
+            LongDescription: request.LongDescription,
+            Location: request.Location,
+            MaxParticipants: request.MaxParticipants,
+            DateTime: request.DateTime,
+            HostIds: [1L],
+            Status: EventStatus.Active
+        );
+    }
+
+    [Test]
+    public async Task DelegatesUpdateToGrpcClient()
+    {
+        await eventService.UpdateEventAsync(17L, 1L, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(eventClient.LastUpdatedEventId,
+                Is.EqualTo(17L));
+
+            Assert.That(eventClient.LastUpdatingUserId,
+                Is.EqualTo(1L));
+
+            Assert.That(eventClient.LastUpdateRequest,
+                Is.SameAs(request));
+
+            Assert.That(eventClient.UpdateCalls,
+                Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task ReturnsUpdatedEvent()
+    {
+        var result = await eventService.UpdateEventAsync(
+            17L, 1L, request);
+
+        Assert.That(result,
+            Is.SameAs(eventClient.UpdateResponse));
+    }
+
+    [TestCase(StatusCode.InvalidArgument)]
+    [TestCase(StatusCode.NotFound)]
+    [TestCase(StatusCode.PermissionDenied)]
+    [TestCase(StatusCode.FailedPrecondition)]
+    [TestCase(StatusCode.Unavailable)]
+    public void PropagatesGrpcException(StatusCode statusCode)
+    {
+        var failure = new RpcException(
+            new Status(statusCode, "EventServer failure"));
+
+        eventClient.Failure = failure;
+
+        var exception = Assert.ThrowsAsync<RpcException>(
+            async () => await eventService.UpdateEventAsync(
+                17L, 1L, request));
+
+        Assert.That(exception, Is.SameAs(failure));
+    }
+}
 
         [TestFixture]
         public class GivenEventCapacity : TestContext

@@ -23,6 +23,35 @@ public class FakeEventServiceClient
     public Proto.EventResponse CancelResponse { get; set; } = new();
 
     public Proto.EventDetailsResponse DetailsResponse { get; set; } = new();
+    
+    public Proto.UpdateEventRequest? LastUpdateRequest { get; private set; }
+
+    public int UpdateCalls { get; private set; }
+
+    public Proto.EventResponse UpdateResponse { get; set; } = new();
+
+    public override AsyncUnaryCall<Proto.EventResponse>
+        UpdateEventAsync(
+            Proto.UpdateEventRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default)
+    {
+        LastUpdateRequest = request.Clone();
+        UpdateCalls++;
+
+        var responseTask = Failure is null
+            ? Task.FromResult(UpdateResponse)
+            : Task.FromException<Proto.EventResponse>(Failure);
+
+        return new AsyncUnaryCall<Proto.EventResponse>(
+            responseTask,
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { }
+        );
+    }
 
     public override AsyncUnaryCall<Proto.EventListResponse>
         GetManyEventsAsync(

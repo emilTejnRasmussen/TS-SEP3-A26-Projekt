@@ -980,3 +980,42 @@ textarea.form-control {
         display: none !important;
     }
 }
+/* Shared event creation and editing form. */
+.create-event-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(16rem, 1fr);
+    gap: var(--spacing-xl);
+    align-items: start;
+}
+
+.create-event-form {
+    padding: var(--spacing-xl);
+}
+
+.create-event-form fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.create-event-form .form-control {
+    background-color: var(--color-surface-hover);
+}
+
+.create-event-form input[type="datetime-local"] {
+    color-scheme: dark;
+    min-width: 0;
+}
+
+@media (max-width: 992px) {
+    .create-event-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .create-event-form {
+        padding: var(--spacing-lg);
+    }
+}

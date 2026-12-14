@@ -1,0 +1,323 @@
+@page "/events/{id:long}/edit"
+@using System.Net
+@implements IDisposable
+@inject IEventService EventService
+@using WebApp.Components.Components
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+@inject ILogger<EditEvent> Logger
+
+<PageTitle>Rediger event</PageTitle>
+
+<div class="page-container" lang="da">
+    @if (!isAuthenticated && error is null)
+    {
+        <p class="text-muted" role="status">Kontrollerer login...</p>
+    }
+    else if (isLoading)
+    {
+        <p class="text-muted" role="status">Henter eventoplysninger...</p>
+    }
+    else if (!canEdit)
+    {
+        <section class="surface card-body flex-column align-start gap-md">
+            <h1>Eventet kan ikke redigeres</h1>
+            <p class="validation-message" role="alert">@error</p>
+            @if (eventDetails is null)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="LoadEventAsync">Prøv igen</button>
+            }
+            <a href="@DetailsUrl" class="link link-primary">Tilbage til eventet</a>
+        </section>
+    }
+    else
+    {
+        <div class="create-event-layout">
+            <section class="surface create-event-form" aria-labelledby="edit-event-heading">
+                <header class="section-header">
+                    <h1 id="edit-event-heading">Rediger event</h1>
+                    <p class="text-muted">Opdatér oplysningerne om dit event.</p>
+                    <p class="text-muted text-small">Felter markeret med * skal udfyldes.</p>
+                </header>
+
+                <EditForm @key="editContext" EditContext="editContext" OnValidSubmit="SubmitAsync" FormName="edit-event" novalidate>
+                    <DataAnnotationsValidator />
+
+                    <fieldset class="form gap-lg" disabled="@isSubmitting" aria-busy="@isSubmitting">
+                        <div class="form-group">
+                            <label class="form-label" for="event-title">Titel *</label>
+                            <InputText id="event-title" class="form-control" @bind-Value="request.Title"
+                                       placeholder="Fx Udendørs filmhygge" aria-required="true" />
+                            <ValidationMessage For="() => request.Title" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="event-short-description">Kort beskrivelse *</label>
+                            <InputText id="event-short-description" class="form-control" @bind-Value="request.ShortDescription"
+                                       placeholder="Én sætning, der vises på kortet" aria-required="true" />
+                            <ValidationMessage For="() => request.ShortDescription" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="event-long-description">Lang beskrivelse (valgfri)</label>
+                            <InputTextArea id="event-long-description" class="form-control" rows="3"
+                                           @bind-Value="request.LongDescription"
+                                           placeholder="Hvad skal der ske, hvem er det for, og hvad skal man tage med?" />
+                            <ValidationMessage For="() => request.LongDescription" />
+                        </div>
+
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="event-location">Placering *</label>
+                                <InputText id="event-location" class="form-control" @bind-Value="request.Location"
+                                           placeholder="Adresse eller sted" aria-required="true" />
+                                <ValidationMessage For="() => request.Location" />
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="event-max-participants">Maksimalt antal deltagere *</label>
+                                <InputNumber id="event-max-participants" class="form-control" @bind-Value="request.MaxParticipants"
+                                             min="@Math.Max(1, eventDetails!.ParticipantCount)" step="1" aria-required="true"
+                                             aria-describedby="event-capacity-help"
+                                             ParsingErrorMessage="Angiv et gyldigt helt antal deltagere." />
+                                <span id="event-capacity-help" class="text-muted text-small">
+                                    Der er aktuelt @eventDetails!.ParticipantCount tilmeldte deltagere. Antallet af pladser kan ikke sættes lavere.
+                                </span>
+                                <ValidationMessage For="() => request.MaxParticipants" />
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="event-date-time">Dato og tidspunkt *</label>
+                            <InputDate id="event-date-time" Type="InputDateType.DateTimeLocal" class="form-control"
+                                       @bind-Value="request.DateTime" aria-required="true" aria-describedby="event-date-time-help"
+                                       ParsingErrorMessage="Angiv en gyldig dato og et tidspunkt." />
+                            <span id="event-date-time-help" class="text-muted text-small">Vælg en dato og et tidspunkt i fremtiden.</span>
+                            <ValidationMessage For="() => request.DateTime" />
+                        </div>
+
+                        <p class="text-muted text-small">Hvis du øger antallet af pladser, kan deltagere fra ventelisten automatisk få en plads.</p>
+
+                        @if (error is not null)
+                        {
+                            <div class="validation-message" role="alert">@error</div>
+                        }
+
+                        <div class="flex gap-md">
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@isSubmitting">
+                                @(isSubmitting ? "Gemmer..." : "Gem ændringer")
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    @onclick="Cancel">
+                                Annuller
+                            </button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </section>
+        </div>
+    }
+</div>
+
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private UpdateEventRequest request = new();
+    private EventDetailsResponse? eventDetails;
+    private EditContext editContext = default!;
+    private ValidationMessageStore validationMessages = default!;
+    private long? loadedId;
+    private int loadVersion;
+    private string? error;
+    private bool isAuthenticated;
+    private bool isLoading;
+    private bool canEdit;
+    private bool isSubmitting;
+
+    private string DetailsUrl => $"/events/{Id}";
+    private bool CanEditEvent => eventDetails is { IsHost: true, Status: EventStatus.Active }
+                                 && eventDetails.DateTime > DateTime.Now;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (loadedId == Id) return Task.CompletedTask;
+        loadedId = Id;
+        return LoadEventAsync();
+    }
+
+    private async Task<bool> IsAuthenticatedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        return state.User.Identity?.IsAuthenticated == true;
+    }
+
+    private void RedirectToLogin(long eventId) =>
+        Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl($"/events/{eventId}/edit"));
+
+    private async Task LoadEventAsync()
+    {
+        var version = ++loadVersion;
+        var eventId = Id;
+        isLoading = true;
+        isSubmitting = false;
+        canEdit = false;
+        eventDetails = null;
+        error = null;
+        try
+        {
+            var authenticated = await IsAuthenticatedAsync();
+            if (version != loadVersion) return;
+            isAuthenticated = authenticated;
+            if (!isAuthenticated)
+            {
+                RedirectToLogin(eventId);
+                return;
+            }
+
+            var details = await EventService.GetByIdAsync(eventId);
+            if (version != loadVersion) return;
+            eventDetails = details;
+            if (!CanEditEvent)
+            {
+                error = !details.IsHost
+                    ? "Du har ikke tilladelse til at redigere dette event."
+                    : "Eventet er startet eller er ikke længere aktivt og kan ikke redigeres.";
+                return;
+            }
+
+            DetachValidation();
+            request = new UpdateEventRequest
+            {
+                Title = details.Title,
+                ShortDescription = details.ShortDescription,
+                LongDescription = details.LongDescription,
+                Location = details.Location,
+                MaxParticipants = details.MaxParticipants,
+                DateTime = DateTime.SpecifyKind(details.DateTime, DateTimeKind.Unspecified)
+            };
+            editContext = new EditContext(request);
+            validationMessages = new ValidationMessageStore(editContext);
+            editContext.OnValidationRequested += ValidateFields;
+            editContext.OnFieldChanged += OnFieldChanged;
+            canEdit = true;
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            if (version == loadVersion) RedirectToLogin(eventId);
+        }
+        catch (Exception e)
+        {
+            if (version == loadVersion) ShowError(e);
+        }
+        finally
+        {
+            if (version == loadVersion) isLoading = false;
+        }
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        if (args.FieldIdentifier.FieldName is nameof(request.DateTime) or nameof(request.MaxParticipants))
+            ValidateFields(sender, EventArgs.Empty);
+    }
+
+    private void ValidateFields(object? sender, EventArgs args)
+    {
+        validationMessages.Clear();
+        if (request.DateTime <= DateTime.Now)
+            validationMessages.Add(editContext.Field(nameof(request.DateTime)), "Dato og tidspunkt skal være i fremtiden.");
+        if (request.MaxParticipants < eventDetails!.ParticipantCount)
+            validationMessages.Add(editContext.Field(nameof(request.MaxParticipants)),
+                $"Antallet af pladser kan ikke være lavere end de {eventDetails.ParticipantCount} tilmeldte deltagere.");
+        editContext.NotifyValidationStateChanged();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (isSubmitting || !canEdit) return;
+        isSubmitting = true;
+        error = null;
+        var eventId = Id;
+        var version = loadVersion;
+        var submittedRequest = request;
+        var submittedContext = editContext;
+        try
+        {
+            var authenticated = await IsAuthenticatedAsync();
+            if (version != loadVersion) return;
+            if (!authenticated)
+            {
+                RedirectToLogin(eventId);
+                return;
+            }
+            // Kontrollér det oprindelige starttidspunkt, også når værten har ændret datoen.
+            if (!CanEditEvent)
+            {
+                error = "Eventet er startet eller er ikke længere aktivt og kan ikke redigeres.";
+                return;
+            }
+            if (!submittedContext.Validate()) return;
+
+            submittedRequest.DateTime = DateTime.SpecifyKind(submittedRequest.DateTime, DateTimeKind.Unspecified);
+            await EventService.UpdateAsync(eventId, submittedRequest);
+            if (version == loadVersion) Navigation.NavigateTo($"/events/{eventId}");
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            if (version == loadVersion) RedirectToLogin(eventId);
+        }
+        catch (Exception e)
+        {
+            if (version == loadVersion) ShowError(e);
+        }
+        finally
+        {
+            if (version == loadVersion) isSubmitting = false;
+        }
+    }
+
+    private void ShowError(Exception exception)
+    {
+        if (exception is not (ApiException or HttpRequestException or TaskCanceledException))
+            Logger.LogError(exception, "Editing event {EventId} failed", Id);
+
+        error = exception switch
+        {
+            ApiException { StatusCode: HttpStatusCode.BadRequest } =>
+                "Oplysningerne er ugyldige. Kontrollér felterne og vælg et tidspunkt i fremtiden.",
+            ApiException { StatusCode: HttpStatusCode.Forbidden } =>
+                "Du har ikke tilladelse til at redigere dette event.",
+            ApiException { StatusCode: HttpStatusCode.NotFound } =>
+                "Eventet findes ikke længere.",
+            ApiException { StatusCode: HttpStatusCode.Conflict } =>
+                "Ændringerne kunne ikke gemmes. Eventet kan være startet eller aflyst, eller der kan være for få pladser til de tilmeldte deltagere.",
+            ApiException { StatusCode: HttpStatusCode.ServiceUnavailable } =>
+                "Eventtjenesten er midlertidigt utilgængelig. Prøv igen om lidt.",
+            HttpRequestException => "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.",
+            TaskCanceledException => "Serveren svarede ikke i tide. Prøv igen om lidt.",
+            _ => "Der opstod en uventet fejl. Prøv igen om lidt."
+        };
+    }
+
+    private void Cancel()
+    {
+        if (!isSubmitting) Navigation.NavigateTo(DetailsUrl);
+    }
+
+    private void DetachValidation()
+    {
+        if (editContext is null) return;
+        editContext.OnValidationRequested -= ValidateFields;
+        editContext.OnFieldChanged -= OnFieldChanged;
+    }
+
+    public void Dispose()
+    {
+        loadVersion++;
+        DetachValidation();
+    }
+}

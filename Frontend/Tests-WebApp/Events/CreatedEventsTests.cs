@@ -39,6 +39,7 @@ public class CreatedEventsTests
             return Error is null ? Task.FromResult(Response) : Task.FromException<MyEventsResponse>(Error);
         }
         public Task<EventResponse> CreateAsync(CreateEventRequest request) => throw new NotSupportedException();
+        public Task<EventResponse> UpdateAsync(long eventId, UpdateEventRequest request) => throw new NotSupportedException();
         public Task<EventResponse> CancelAsync(long eventId)
         {
             CancelledIds.Add(eventId);

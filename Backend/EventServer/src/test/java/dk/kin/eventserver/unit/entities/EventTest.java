@@ -2,11 +2,15 @@
 package dk.kin.eventserver.unit.entities;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventDetails;
+import dk.kin.eventserver.entities.EventField;
+import dk.kin.eventserver.entities.EventStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -225,6 +229,144 @@ class EventTest {
 
                     () -> assertThat(event.getHostIds())
                             .containsExactly(1L)
+            );
+        }
+    }
+
+    @Nested
+    @DisplayName("updateDetails")
+    class UpdateDetails {
+
+        private EventDetails originalDetails;
+
+        @BeforeEach
+        void setUp() {
+            event.setTitle("Original title");
+            event.setShortDescription("Short description");
+            event.setLongDescription("Long description");
+            event.setLocation("Aarhus");
+            event.setMaxParticipants(10);
+            event.setDateTime(LocalDateTime.now().plusDays(2));
+            event.setHostIds(hosts(1L, 2L));
+
+            originalDetails = currentDetails();
+        }
+
+        @Test
+        void updatesAllEditableFields() {
+            EventDetails details = new EventDetails(
+                    "Updated title",
+                    "Updated short description",
+                    "Updated long description",
+                    "Herning",
+                    20,
+                    event.getDateTime().plusDays(1)
+            );
+
+            Set<EventField> changedFields = event.updateDetails(details);
+
+            assertAll(
+                    () -> assertThat(currentDetails())
+                            .isEqualTo(details),
+
+                    () -> assertThat(changedFields)
+                            .containsExactlyInAnyOrder(EventField.values()),
+
+                    () -> assertThat(event.getHostIds())
+                            .containsExactlyInAnyOrder(1L, 2L),
+
+                    () -> assertThat(event.getStatus())
+                            .isEqualTo(EventStatus.ACTIVE)
+            );
+        }
+
+        @Test
+        void returnsOnlyChangedFields() {
+            EventDetails details = new EventDetails(
+                    "Updated title",
+                    originalDetails.shortDescription(),
+                    originalDetails.longDescription(),
+                    originalDetails.location(),
+                    originalDetails.maxParticipants(),
+                    originalDetails.dateTime()
+            );
+
+            Set<EventField> changedFields = event.updateDetails(details);
+
+            assertAll(
+                    () -> assertThat(changedFields)
+                            .containsExactly(EventField.TITLE),
+
+                    () -> assertThat(currentDetails())
+                            .isEqualTo(details)
+            );
+        }
+
+        @Test
+        void returnsEmptySetWhenNothingChanged() {
+            assertThat(event.updateDetails(originalDetails))
+                    .isEmpty();
+        }
+
+        @Test
+        void rejectsCancelledEvent() {
+            event.cancel();
+
+            assertAll(
+                    () -> assertThatThrownBy(() ->
+                            event.updateDetails(originalDetails))
+                            .isInstanceOf(IllegalStateException.class),
+
+                    () -> assertThat(currentDetails())
+                            .isEqualTo(originalDetails)
+            );
+        }
+
+        @Test
+        void rejectsStartedEvent() {
+            event.setDateTime(LocalDateTime.now().minusDays(1));
+
+            EventDetails beforeUpdate = currentDetails();
+
+            assertAll(
+                    () -> assertThatThrownBy(() ->
+                            event.updateDetails(originalDetails))
+                            .isInstanceOf(IllegalStateException.class),
+
+                    () -> assertThat(currentDetails())
+                            .isEqualTo(beforeUpdate)
+            );
+        }
+
+        @Test
+        void rejectsRequestedDateInThePast() {
+            EventDetails details = new EventDetails(
+                    "Updated title",
+                    originalDetails.shortDescription(),
+                    originalDetails.longDescription(),
+                    originalDetails.location(),
+                    originalDetails.maxParticipants(),
+                    LocalDateTime.now().minusDays(1)
+            );
+
+            assertAll(
+                    () -> assertThatThrownBy(() ->
+                            event.updateDetails(details))
+                            .isInstanceOf(IllegalArgumentException.class),
+
+                    () -> assertThat(currentDetails())
+                            .isEqualTo(originalDetails)
+            );
+        }
+
+        private EventDetails currentDetails() {
+            return new EventDetails(
+                    event.getTitle(),
+                    event.getShortDescription(),
+                    event.getLongDescription(),
+                    event.getLocation(),
+                    event.getMaxParticipants(),
+                    event.getDateTime()
             );
         }
     }

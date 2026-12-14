@@ -2,6 +2,7 @@
 package dk.kin.eventserver.unit.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventDetails;
 import dk.kin.eventserver.entities.EventStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
@@ -9,6 +10,7 @@ import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.services.EventService;
 import dk.kin.eventserver.services.NotificationService;
 import dk.kin.eventserver.entities.NotificationType;
+import dk.kin.eventserver.services.ParticipationService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
@@ -52,6 +54,9 @@ class EventServiceTest
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private ParticipationService participationService;
 
     @InjectMocks
     private EventService eventService;
@@ -561,6 +566,209 @@ class EventServiceTest
             assertThatThrownBy(() ->
                     eventService.cancelEvent(EVENT_ID, HOST_ID))
                     .isSameAs(failure);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateEvent")
+    class UpdateEvent {
+
+        private static final long EVENT_ID = 1L;
+        private static final long HOST_ID = 10L;
+
+        private Event event;
+
+        @BeforeEach
+        void setUp() {
+            event = new Event();
+            event.setTitle("Original title");
+            event.setShortDescription("Short description");
+            event.setLongDescription("Long description");
+            event.setLocation("Aarhus");
+            event.setMaxParticipants(10);
+            event.setDateTime(LocalDateTime.now().plusDays(2));
+            event.setHostIds(Set.of(HOST_ID));
+        }
+
+        private EventDetails details(String title, int capacity) {
+            return new EventDetails(
+                    title,
+                    event.getShortDescription(),
+                    event.getLongDescription(),
+                    event.getLocation(),
+                    capacity,
+                    event.getDateTime()
+            );
+        }
+
+        private void mockExistingEvent() {
+            when(eventRepository.findByIdForUpdate(EVENT_ID))
+                    .thenReturn(Optional.of(event));
+        }
+
+        @Test
+        void hostCanUpdateEvent() {
+            mockExistingEvent();
+
+            EventDetails details = details("Updated title", 10);
+
+            when(validator.validate(details))
+                    .thenReturn(Set.of());
+
+            when(participationService.getParticipantCount(EVENT_ID))
+                    .thenReturn(5L);
+
+            Event result = eventService.updateEvent(
+                    EVENT_ID, HOST_ID, details
+            );
+
+            assertAll(
+                    () -> assertThat(result).isSameAs(event),
+                    () -> assertThat(result.getTitle())
+                            .isEqualTo("Updated title"),
+                    () -> verify(notificationService)
+                            .notifyParticipants(
+                                    event,
+                                    NotificationType.EVENT_UPDATED,
+                                    HOST_ID
+                            ),
+                    () -> verify(participationService, never())
+                            .promoteWaitingList(any(), anyLong())
+            );
+        }
+
+        @Test
+        void rejectsNonHost() {
+            mockExistingEvent();
+
+            assertThatThrownBy(() ->
+                    eventService.updateEvent(
+                            EVENT_ID, 99L, details("Updated title", 10)
+                    ))
+                    .isInstanceOf(ForbiddenOperationException.class);
+
+            assertThat(event.getTitle())
+                    .isEqualTo("Original title");
+
+            verifyNoInteractions(
+                    validator,
+                    participationService,
+                    notificationService
+            );
+        }
+
+        @Test
+        void rejectsMissingEvent() {
+            when(eventRepository.findByIdForUpdate(EVENT_ID))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() ->
+                    eventService.updateEvent(
+                            EVENT_ID, HOST_ID, details("Updated title", 10)
+                    ))
+                    .isInstanceOf(EventNotFoundException.class);
+
+            verifyNoInteractions(
+                    participationService,
+                    notificationService
+            );
+        }
+
+        @Test
+        void rejectsCancelledEvent() {
+            mockExistingEvent();
+            event.cancel();
+
+            assertThatThrownBy(() ->
+                    eventService.updateEvent(
+                            EVENT_ID, HOST_ID, details("Updated title", 10)
+                    ))
+                    .isInstanceOf(IllegalStateException.class);
+
+            verifyNoInteractions(
+                    validator,
+                    participationService,
+                    notificationService
+            );
+        }
+
+        @Test
+        void rejectsInsufficientCapacity() {
+            mockExistingEvent();
+
+            EventDetails details = details("Updated title", 4);
+
+            when(validator.validate(details))
+                    .thenReturn(Set.of());
+
+            when(participationService.getParticipantCount(EVENT_ID))
+                    .thenReturn(5L);
+
+            assertThatThrownBy(() ->
+                    eventService.updateEvent(
+                            EVENT_ID, HOST_ID, details
+                    ))
+                    .isInstanceOf(IllegalStateException.class);
+
+            assertAll(
+                    () -> assertThat(event.getMaxParticipants())
+                            .isEqualTo(10),
+                    () -> assertThat(event.getTitle())
+                            .isEqualTo("Original title")
+            );
+
+            verify(participationService, never())
+                    .promoteWaitingList(any(), anyLong());
+
+            verifyNoInteractions(notificationService);
+        }
+
+        @Test
+        void promotesWaitingListWhenCapacityIncreases() {
+            mockExistingEvent();
+
+            EventDetails details = details("Original title", 15);
+
+            when(validator.validate(details))
+                    .thenReturn(Set.of());
+
+            when(participationService.getParticipantCount(EVENT_ID))
+                    .thenReturn(10L);
+
+            eventService.updateEvent(EVENT_ID, HOST_ID, details);
+
+            assertThat(event.getMaxParticipants())
+                    .isEqualTo(15);
+
+            verify(participationService)
+                    .promoteWaitingList(event, 5L);
+
+            verify(notificationService)
+                    .notifyParticipants(
+                            event,
+                            NotificationType.EVENT_UPDATED,
+                            HOST_ID
+                    );
+        }
+
+        @Test
+        void doesNotNotifyWhenNothingChanged() {
+            mockExistingEvent();
+
+            EventDetails details = details("Original title", 10);
+
+            when(validator.validate(details))
+                    .thenReturn(Set.of());
+
+            when(participationService.getParticipantCount(EVENT_ID))
+                    .thenReturn(5L);
+
+            eventService.updateEvent(EVENT_ID, HOST_ID, details);
+
+            verifyNoInteractions(notificationService);
+
+            verify(participationService, never())
+                    .promoteWaitingList(any(), anyLong());
         }
     }
 

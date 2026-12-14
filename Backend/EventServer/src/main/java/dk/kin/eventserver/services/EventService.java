@@ -1,6 +1,8 @@
 package dk.kin.eventserver.services;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventDetails;
+import dk.kin.eventserver.entities.EventField;
 import dk.kin.eventserver.entities.NotificationType;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
@@ -9,6 +11,7 @@ import dk.kin.eventserver.specifications.EventSpecifications;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
@@ -20,26 +23,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class EventService {
 
     private final EventRepository eventRepository;
     private final Validator validator;
     private final NotificationService notificationService;
+    private final ParticipationService participationService;
 
-    public EventService(
-            EventRepository eventRepository,
-            Validator validator,
-            NotificationService notificationService) {
-        this.eventRepository = eventRepository;
-        this.validator = validator;
-        this.notificationService = notificationService;
-    }
+    private static final Set<EventField> NOTIFIABLE_FIELDS = Set.of(
+            EventField.TITLE,
+            EventField.LOCATION,
+            EventField.DATE_TIME,
+            EventField.MAX_PARTICIPANTS
+    );
 
     public Event createEvent(Event event) {
         Set<ConstraintViolation<Event>> violations = validator.validate(event);
@@ -69,6 +73,44 @@ public class EventService {
 
     public Optional<Event> getEventById(Long eventId) {
         return eventRepository.findByIdWithHostIds(eventId);
+    }
+
+    @Transactional
+    public Event updateEvent(Long eventId, Long userId, EventDetails details) {
+
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new EventNotFoundException(eventId));
+
+        validateHost(event, userId);
+
+        event.ensureEditable();
+
+        validateDetails(details);
+
+        long participantCount = participationService.getParticipantCount(eventId);
+
+        validateCapacity(details.maxParticipants(), participantCount);
+
+        int previousCapacity = event.getMaxParticipants();
+
+        Set<EventField> changedFields = event.updateDetails(details);
+
+        if (details.maxParticipants() > previousCapacity) {
+            participationService.promoteWaitingList(
+                    event,
+                    details.maxParticipants() - participantCount
+            );
+        }
+
+        if (requiresNotification(changedFields)) {
+            notificationService.notifyParticipants(
+                    event,
+                    NotificationType.EVENT_UPDATED,
+                    userId
+            );
+        }
+
+        return event;
     }
 
     @Transactional(readOnly = true)
@@ -125,5 +167,37 @@ public class EventService {
         log.info("Event cancelled. Event ID: {}, User ID: {}", eventId, userId);
 
         return event;
+    }
+
+    private void validateHost(Event event, Long userId) {
+        if (!event.getHostIds().contains(userId)) {
+            throw new ForbiddenOperationException("Only event hosts can edit an event");
+        }
+    }
+
+    private void validateDetails(EventDetails details) {
+        Set<ConstraintViolation<EventDetails>> violations =
+                validator.validate(details);
+
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
+
+        if (!details.dateTime().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Event date must be in the future");
+        }
+    }
+
+    private void validateCapacity(
+            int requestedCapacity,
+            long participantCount) {
+
+        if (requestedCapacity < participantCount) {
+            throw new IllegalStateException("Capacity cannot be lower than the number of registered participants");
+        }
+    }
+
+    private boolean requiresNotification(Set<EventField> changedFields) {
+        return !Collections.disjoint(changedFields, NOTIFIABLE_FIELDS);
     }
 }

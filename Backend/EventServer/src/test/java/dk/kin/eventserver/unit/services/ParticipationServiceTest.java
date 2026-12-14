@@ -672,6 +672,118 @@ class ParticipationServiceTest {
     }
 
     // ==================================================
+    // PROMOTE WAITING LIST
+    // ==================================================
+
+    @Nested
+    @DisplayName("Promote waiting list")
+    class PromoteWaitingListTests {
+
+        @Test
+        @DisplayName("Promotes participants in signup order")
+        void promotesParticipantsInSignupOrder() {
+            List<Participates> waitingList = createWaitingList();
+
+            when(participatesRepository
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
+                            EVENT_ID, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(waitingList);
+
+            participationService.promoteWaitingList(event, 2L);
+
+            assertThat(waitingList)
+                    .extracting(Participates::getStatus)
+                    .containsExactly(
+                            ParticipationStatus.SIGNED_UP,
+                            ParticipationStatus.SIGNED_UP,
+                            ParticipationStatus.WAITING_LIST
+                    );
+
+            InOrder inOrder = inOrder(
+                    participatesRepository,
+                    notificationService
+            );
+
+            inOrder.verify(participatesRepository)
+                    .save(waitingList.get(0));
+
+            inOrder.verify(notificationService)
+                    .notifyUser(
+                            event, 20L,
+                            NotificationType.PROMOTED_FROM_WAITING_LIST
+                    );
+
+            inOrder.verify(participatesRepository)
+                    .save(waitingList.get(1));
+
+            inOrder.verify(notificationService)
+                    .notifyUser(
+                            event, 21L,
+                            NotificationType.PROMOTED_FROM_WAITING_LIST
+                    );
+
+            verify(participatesRepository, never())
+                    .save(waitingList.get(2));
+
+            verifyNoMoreInteractions(notificationService);
+        }
+
+        @Test
+        @DisplayName("Promotes everyone when enough spots are available")
+        void promotesEveryoneWhenEnoughSpotsAreAvailable() {
+            List<Participates> waitingList = createWaitingList();
+
+            when(participatesRepository
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
+                            EVENT_ID, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(waitingList);
+
+            participationService.promoteWaitingList(event, 5L);
+
+            assertThat(waitingList)
+                    .extracting(Participates::getStatus)
+                    .containsOnly(ParticipationStatus.SIGNED_UP);
+
+            verify(participatesRepository, times(3))
+                    .save(any(Participates.class));
+
+            verify(notificationService, times(3))
+                    .notifyUser(
+                            eq(event),
+                            anyLong(),
+                            eq(NotificationType.PROMOTED_FROM_WAITING_LIST)
+                    );
+        }
+
+        @Test
+        @DisplayName("Does nothing when no spots are available")
+        void doesNothingWhenNoSpotsAreAvailable() {
+            participationService.promoteWaitingList(event, 0L);
+
+            verifyNoInteractions(
+                    participatesRepository,
+                    notificationService
+            );
+        }
+
+        @Test
+        @DisplayName("Does nothing when waiting list is empty")
+        void doesNothingWhenWaitingListIsEmpty() {
+            when(participatesRepository
+                    .findByEvent_IdAndStatusOrderBySignupTimeAsc(
+                            EVENT_ID, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(List.of());
+
+            participationService.promoteWaitingList(event, 5L);
+
+            verify(participatesRepository, never())
+                    .save(any());
+
+            verifyNoInteractions(notificationService);
+        }
+    }
+
+    // ==================================================
     // GETTERS
     // ==================================================
 

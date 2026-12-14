@@ -10,6 +10,7 @@ import dk.kin.eventserver.repositories.ParticipatesRepository;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -33,6 +34,32 @@ public class ParticipationService {
         this.participatesRepository = participatesRepository;
         this.eventRepository = eventRepository;
         this.notificationService = notificationService;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void promoteWaitingList(Event event, long availableSpots) {
+        if (availableSpots <= 0) {
+            return;
+        }
+
+        List<Participates> waitingList = participatesRepository
+                        .findByEvent_IdAndStatusOrderBySignupTimeAsc(
+                                event.getId(),
+                                ParticipationStatus.WAITING_LIST);
+
+        waitingList.stream()
+                .limit(availableSpots)
+                .forEach(participant -> {
+                    participant.setStatus(ParticipationStatus.SIGNED_UP);
+
+                    participatesRepository.save(participant);
+
+                    notificationService.notifyUser(
+                            event,
+                            participant.getUserId(),
+                            NotificationType.PROMOTED_FROM_WAITING_LIST
+                    );
+                });
     }
 
     // PARTICIPATION CRUD
@@ -99,23 +126,7 @@ public class ParticipationService {
         participation.setStatus(ParticipationStatus.CANCELLED);
 
         if (previousStatus == ParticipationStatus.SIGNED_UP) {
-            List<Participates> waitingList =
-                    participatesRepository.findByEvent_IdAndStatusOrderBySignupTimeAsc(
-                            eventId, ParticipationStatus.WAITING_LIST
-                    );
-
-            if (!waitingList.isEmpty()) {
-                Participates nextParticipant = waitingList.get(0);
-                nextParticipant.setStatus(ParticipationStatus.SIGNED_UP);
-
-                participatesRepository.save(nextParticipant);
-
-                notificationService.notifyUser(
-                        event,
-                        nextParticipant.getUserId(),
-                        NotificationType.PROMOTED_FROM_WAITING_LIST
-                );
-            }
+            promoteWaitingList(event, 1L);
         }
 
         participatesRepository.save(participation);

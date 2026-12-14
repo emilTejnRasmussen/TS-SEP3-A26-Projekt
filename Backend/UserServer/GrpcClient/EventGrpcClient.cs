@@ -44,7 +44,8 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
             response.HostIds.ToList(),
             response.ParticipantCount,
             response.SignedUpUsers.Select(MapParticipant).ToList(),
-            response.WaitingListUsers.Select(MapParticipant).ToList()
+            response.WaitingListUsers.Select(MapParticipant).ToList(),
+            EventStatusMapper.FromProto(response.Status)
         );
     }
 

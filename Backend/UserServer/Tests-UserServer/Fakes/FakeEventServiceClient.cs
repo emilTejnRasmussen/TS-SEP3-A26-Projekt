@@ -21,6 +21,8 @@ public class FakeEventServiceClient
     public int CancelCalls { get; private set; }
 
     public Proto.EventResponse CancelResponse { get; set; } = new();
+    
+    public Proto.EventDetailsResponse DetailsResponse { get; set; } = new();
 
     public override AsyncUnaryCall<Proto.EventListResponse>
         GetManyEventsAsync(
@@ -83,6 +85,26 @@ public class FakeEventServiceClient
             : Task.FromException<Proto.EventResponse>(Failure);
 
         return new AsyncUnaryCall<Proto.EventResponse>(
+            responseTask,
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { }
+        );
+    }
+    
+    public override AsyncUnaryCall<Proto.EventDetailsResponse>
+        GetEventDetailsAsync(
+            Proto.GetEventDetailsRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default)
+    {
+        var responseTask = Failure is null
+            ? Task.FromResult(DetailsResponse)
+            : Task.FromException<Proto.EventDetailsResponse>(Failure);
+
+        return new AsyncUnaryCall<Proto.EventDetailsResponse>(
             responseTask,
             Task.FromResult(new Metadata()),
             () => Status.DefaultSuccess,

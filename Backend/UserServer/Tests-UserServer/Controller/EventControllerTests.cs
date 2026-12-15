@@ -174,7 +174,7 @@ public class UpdateEvent
             Is.True);
     }
 }
-        
+
         [TestFixture]
         public class GivenNoHostId : TestContext
         {

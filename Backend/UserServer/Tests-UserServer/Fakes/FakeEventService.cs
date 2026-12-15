@@ -57,7 +57,7 @@ public class FakeEventService : IEventService
                 "UpdateResponse has not been configured.")
         );
     }
-    
+
     public Task<List<EventOverviewResponse>> GetManyAsync(
         long? hostId = null)
     {

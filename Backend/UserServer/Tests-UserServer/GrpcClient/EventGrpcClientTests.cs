@@ -295,7 +295,7 @@ public class UpdateEventAsync
         Assert.That(exception, Is.SameAs(failure));
     }
 }
-        
+
         [TestFixture]
         public class GetEventByIdAsync
         {

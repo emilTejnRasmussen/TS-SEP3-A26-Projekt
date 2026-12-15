@@ -3,6 +3,7 @@ package dk.kin.eventserver.unit.services;
 
 import dk.kin.eventserver.entities.Event;
 import dk.kin.eventserver.entities.EventDetails;
+import dk.kin.eventserver.entities.EventField;
 import dk.kin.eventserver.entities.EventStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
 import dk.kin.eventserver.exceptions.ForbiddenOperationException;
@@ -19,6 +20,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -769,6 +773,98 @@ class EventServiceTest
 
             verify(participationService, never())
                     .promoteWaitingList(any(), anyLong());
+        }
+
+        @Test
+        void coHostCanReduceCapacityToExactlyTheRegisteredCount() {
+            mockExistingEvent();
+            event.addHost(20L);
+            when(participationService.getParticipantCount(EVENT_ID)).thenReturn(5L);
+
+            Event result = eventService.updateEvent(EVENT_ID, 20L, details("Original title", 5));
+
+            assertThat(result.getMaxParticipants()).isEqualTo(5);
+            assertThat(result.getHostIds()).containsExactlyInAnyOrder(HOST_ID, 20L);
+            verify(notificationService).notifyParticipants(event, NotificationType.EVENT_UPDATED, 20L);
+            verify(participationService, never()).promoteWaitingList(any(), anyLong());
+        }
+
+        @Test
+        void rejectsStartedEventEvenWhenRequestedDateIsInTheFuture() {
+            mockExistingEvent();
+            EventDetails requested = details("Updated title", 10);
+            event.setDateTime(LocalDateTime.now().minusDays(1));
+
+            assertThatThrownBy(() -> eventService.updateEvent(EVENT_ID, HOST_ID, requested))
+                    .isInstanceOf(IllegalStateException.class);
+
+            assertThat(event.getTitle()).isEqualTo("Original title");
+            verifyNoInteractions(validator, participationService, notificationService);
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {1, Integer.MAX_VALUE})
+        void acceptsPositiveCapacityBoundaries(int capacity) {
+            mockExistingEvent();
+
+            eventService.updateEvent(EVENT_ID, HOST_ID, details("Original title", capacity));
+
+            assertThat(event.getMaxParticipants()).isEqualTo(capacity);
+            if (capacity > 10) {
+                verify(participationService).promoteWaitingList(event, (long) capacity);
+            } else {
+                verify(participationService, never()).promoteWaitingList(any(), anyLong());
+            }
+        }
+
+        @ParameterizedTest
+        @EnumSource(EventField.class)
+        void notifiesOnlyForRelevantFieldChanges(EventField field) {
+            mockExistingEvent();
+            EventDetails requested = new EventDetails(
+                    field == EventField.TITLE ? "Changed" : event.getTitle(),
+                    field == EventField.SHORT_DESCRIPTION ? "Changed" : event.getShortDescription(),
+                    field == EventField.LONG_DESCRIPTION ? "Changed" : event.getLongDescription(),
+                    field == EventField.LOCATION ? "Changed" : event.getLocation(),
+                    field == EventField.MAX_PARTICIPANTS ? 9 : event.getMaxParticipants(),
+                    field == EventField.DATE_TIME ? event.getDateTime().plusDays(1) : event.getDateTime());
+
+            eventService.updateEvent(EVENT_ID, HOST_ID, requested);
+
+            if (field == EventField.SHORT_DESCRIPTION || field == EventField.LONG_DESCRIPTION) {
+                verifyNoInteractions(notificationService);
+            } else {
+                verify(notificationService).notifyParticipants(event, NotificationType.EVENT_UPDATED, HOST_ID);
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"title", "shortDescription", "location", "zeroCapacity", "negativeCapacity", "missingDate", "pastDate", "currentDate"})
+        void rejectsInvalidDetailsUsingRealCreationValidationRules(String invalidField) {
+            mockExistingEvent();
+            EventDetails requested = new EventDetails(
+                    invalidField.equals("title") ? " " : event.getTitle(),
+                    invalidField.equals("shortDescription") ? " " : event.getShortDescription(),
+                    event.getLongDescription(),
+                    invalidField.equals("location") ? " " : event.getLocation(),
+                    invalidField.equals("zeroCapacity") ? 0 : invalidField.equals("negativeCapacity") ? -1 : 10,
+                    switch (invalidField) {
+                        case "missingDate" -> null;
+                        case "pastDate" -> LocalDateTime.now().minusDays(1);
+                        case "currentDate" -> LocalDateTime.now();
+                        default -> event.getDateTime();
+                    });
+
+            try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+                EventService validatedService = new EventService(
+                        eventRepository, factory.getValidator(), notificationService, participationService);
+                assertThatThrownBy(() -> validatedService.updateEvent(EVENT_ID, HOST_ID, requested))
+                        .isInstanceOfAny(ConstraintViolationException.class, IllegalArgumentException.class);
+            }
+
+            assertThat(event.getTitle()).isEqualTo("Original title");
+            assertThat(event.getMaxParticipants()).isEqualTo(10);
+            verifyNoInteractions(participationService, notificationService);
         }
     }
 

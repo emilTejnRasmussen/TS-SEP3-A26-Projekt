@@ -26,7 +26,7 @@ public class FakeEventGrpcClient : IEventGrpcClient
     public int CancelCalls { get; private set; }
 
     public EventResponse? CancelResponse { get; set; }
-    
+
     public long? LastUpdatedEventId { get; private set; }
 
     public long? LastUpdatingUserId { get; private set; }
@@ -117,7 +117,7 @@ public class FakeEventGrpcClient : IEventGrpcClient
 
         return Task.FromResult(BrowseResponse);
     }
-    
+
     public Task<EventResponse> UpdateEventAsync(
         long eventId,
         long userId,

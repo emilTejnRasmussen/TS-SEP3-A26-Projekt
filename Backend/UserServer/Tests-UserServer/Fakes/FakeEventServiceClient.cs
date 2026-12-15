@@ -23,7 +23,7 @@ public class FakeEventServiceClient
     public Proto.EventResponse CancelResponse { get; set; } = new();
 
     public Proto.EventDetailsResponse DetailsResponse { get; set; } = new();
-    
+
     public Proto.UpdateEventRequest? LastUpdateRequest { get; private set; }
 
     public int UpdateCalls { get; private set; }

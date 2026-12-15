@@ -535,7 +535,7 @@ public class EventServiceTests
                 });
             }
         }
-        
+
         [TestFixture]
 public class UpdateEventAsync
 {

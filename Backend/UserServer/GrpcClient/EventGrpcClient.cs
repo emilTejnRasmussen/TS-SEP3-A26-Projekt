@@ -123,7 +123,7 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
 
         return ToEventResponse(response);
     }
-    
+
     public async Task<EventResponse> UpdateEventAsync(long eventId, long userId, UpdateEventRequest request)
     {
         var grpcRequest = new Proto.UpdateEventRequest

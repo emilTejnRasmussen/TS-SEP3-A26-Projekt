@@ -173,7 +173,7 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
     {
         return eventClient.CancelEventAsync(eventId, userId);
     }
-    
+
     public Task<EventResponse> UpdateEventAsync(long eventId, long userId, UpdateEventRequest request)
     {
         return eventClient.UpdateEventAsync(eventId, userId, request);

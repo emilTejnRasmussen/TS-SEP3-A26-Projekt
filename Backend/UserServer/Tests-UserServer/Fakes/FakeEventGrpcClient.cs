@@ -89,6 +89,25 @@ public class FakeEventGrpcClient : IEventGrpcClient
         return Task.FromResult(JoinedEvents);
     }
 
+    public List<EventOverviewResponse> WaitingListEvents { get; set; } = [];
+
+    public long? LastWaitingListUserId { get; private set; }
+
+    public int GetWaitingListCalls { get; private set; }
+
+    public Task<List<EventOverviewResponse>> GetWaitingListAsync(long userId)
+    {
+        GetWaitingListCalls++;
+        LastWaitingListUserId = userId;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<List<EventOverviewResponse>>(Failure);
+        }
+
+        return Task.FromResult(WaitingListEvents);
+    }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {

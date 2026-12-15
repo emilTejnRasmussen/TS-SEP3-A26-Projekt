@@ -11,6 +11,7 @@ namespace Tests_UserServer.Integration;
 public class JoinedEventsIntegrationTests
 {
     private const string Url = "/api/v1/Events/joined";
+    private const string WaitingListUrl = "/api/v1/Events/waitinglist";
 
     private UserApiFactory factory = null!;
     private HttpClient client = null!;
@@ -119,5 +120,39 @@ public class JoinedEventsIntegrationTests
         var response = await client.GetAsync(Url);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+    }
+
+    [Test]
+    public async Task WaitingList_WithoutToken_ReturnsUnauthorizedAndDoesNotCallEventServer()
+    {
+        var response = await client.GetAsync(WaitingListUrl);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        factory.EventClient.Verify(x => x.GetWaitingListAsync(It.IsAny<long>()), Times.Never);
+    }
+
+    [Test]
+    public async Task WaitingList_WithToken_ReturnsOnlyUpcomingEventsSoonestFirst()
+    {
+        var now = DateTime.Now;
+        factory.EventClient
+            .Setup(x => x.GetWaitingListAsync(42L))
+            .ReturnsAsync([
+                CreateEvent(1L, now.AddDays(4)),
+                CreateEvent(2L, now.AddDays(-1)),
+                CreateEvent(3L, now.AddDays(2))
+            ]);
+        AuthenticateUser(42L);
+
+        var response = await client.GetAsync(WaitingListUrl);
+        var body = await response.Content.ReadFromJsonAsync<List<EventOverviewResponse>>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(body!.Select(e => e.Id), Is.EqualTo(new[] { 3L, 1L }));
+        });
+        factory.EventClient.Verify(x => x.GetWaitingListAsync(42L), Times.Once);
+        factory.EventClient.Verify(x => x.GetJoinedAsync(It.IsAny<long>()), Times.Never);
     }
 }

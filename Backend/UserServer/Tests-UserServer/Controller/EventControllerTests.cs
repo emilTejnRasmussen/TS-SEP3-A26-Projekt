@@ -962,4 +962,79 @@ public class UpdateEvent
             Assert.That(method.IsDefined(typeof(AuthorizeAttribute), true), Is.True);
         }
     }
+
+    [TestFixture]
+    public class GetWaitingListEvents
+    {
+        private FakeEventService eventService = null!;
+        private EventsController controller = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            eventService = new FakeEventService();
+            controller = new EventsController(eventService);
+        }
+
+        private void AuthenticateUser(long userId)
+        {
+            var identity = new ClaimsIdentity(
+                [new Claim(JwtRegisteredClaimNames.Sub, userId.ToString(CultureInfo.InvariantCulture))],
+                "Test");
+
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) }
+            };
+        }
+
+        [Test]
+        public async Task PassesAuthenticatedUserIdToService()
+        {
+            AuthenticateUser(42L);
+
+            await controller.GetWaitingListEvents();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventService.LastWaitingListUserId, Is.EqualTo(42L));
+                Assert.That(eventService.GetWaitingListEventsCalls, Is.EqualTo(1));
+                Assert.That(eventService.GetJoinedEventsCalls, Is.Zero);
+            });
+        }
+
+        [Test]
+        public async Task ReturnsOkWithWaitingListEvents()
+        {
+            AuthenticateUser(42L);
+            eventService.WaitingListEvents =
+            [
+                new EventOverviewResponse(1L, "Event 1", "Short description", "Aarhus",
+                    new DateTime(2030, 1, 2, 12, 0, 0), EventStatus.Active)
+            ];
+
+            var result = await controller.GetWaitingListEvents();
+
+            Assert.That(result, Is.TypeOf<OkObjectResult>());
+            Assert.That(((OkObjectResult)result).Value, Is.SameAs(eventService.WaitingListEvents));
+        }
+
+        [TestCase(0L)]
+        [TestCase(-1L)]
+        public void RejectsInvalidUserId(long userId)
+        {
+            AuthenticateUser(userId);
+
+            Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await controller.GetWaitingListEvents());
+            Assert.That(eventService.GetWaitingListEventsCalls, Is.Zero);
+        }
+
+        [Test]
+        public void RequiresAuthorization()
+        {
+            var method = typeof(EventsController).GetMethod(nameof(EventsController.GetWaitingListEvents))!;
+
+            Assert.That(method.IsDefined(typeof(AuthorizeAttribute), true), Is.True);
+        }
+    }
 }

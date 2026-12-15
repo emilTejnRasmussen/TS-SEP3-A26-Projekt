@@ -46,6 +46,7 @@ public class EventDetailsTests
         public Task<EventResponse> UpdateAsync(long eventId, UpdateEventRequest request) => throw new NotSupportedException();
         public Task<MyEventsResponse> GetMyEventsAsync() => throw new NotSupportedException();
         public Task<MyEventsResponse> GetJoinedEventsAsync() => throw new NotSupportedException();
+        public Task<List<EventOverviewResponse>> GetWaitingListEventsAsync() => throw new NotSupportedException();
         public Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request) => throw new NotSupportedException();
     }
 

@@ -84,6 +84,17 @@ public class EventGrpcClient(Proto.EventService.EventServiceClient client) : IEv
         return response.Events.Select(ToEventOverviewResponse).ToList();
     }
 
+    public async Task<List<EventOverviewResponse>> GetWaitingListAsync(long userId)
+    {
+        var response = await client.GetWaitingListEventsAsync(
+            new Proto.GetWaitingListEventsRequest
+            {
+                UserId = userId
+            });
+
+        return response.Events.Select(ToEventOverviewResponse).ToList();
+    }
+
     private static EventOverviewResponse ToEventOverviewResponse(Proto.EventOverviewResponse e)
     {
         return new EventOverviewResponse(

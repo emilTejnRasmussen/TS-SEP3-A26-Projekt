@@ -100,6 +100,30 @@ public class FakeEventServiceClient
         );
     }
 
+    public Proto.GetWaitingListEventsRequest? LastWaitingListRequest { get; private set; }
+
+    public override AsyncUnaryCall<Proto.EventListResponse>
+        GetWaitingListEventsAsync(
+            Proto.GetWaitingListEventsRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default)
+    {
+        LastWaitingListRequest = request.Clone();
+
+        var responseTask = Failure is null
+            ? Task.FromResult(Response)
+            : Task.FromException<Proto.EventListResponse>(Failure);
+
+        return new AsyncUnaryCall<Proto.EventListResponse>(
+            responseTask,
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { }
+        );
+    }
+
     public override AsyncUnaryCall<Proto.BrowseEventsResponse>
         BrowseEventsAsync(
             Proto.BrowseEventsRequest request,

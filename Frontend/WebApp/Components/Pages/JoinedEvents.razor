@@ -28,66 +28,97 @@
             <button type="button" class="btn btn-secondary" @onclick="LoadEventsAsync">Prøv igen</button>
         </div>
     }
-    else if (events is not null && events.UpcomingEvents.Count == 0 && events.PastEvents.Count == 0)
+    else if (events is not null && waitingList is not null)
     {
-        <div class="surface card-body flex-column align-start gap-md">
-            <p class="text-muted" role="status">Du er ikke tilmeldt nogen events endnu.</p>
-            <a class="btn btn-primary" href="/events">Find et event</a>
-        </div>
-    }
-    else if (events is not null)
-    {
-        <section class="section" aria-labelledby="upcoming-events-heading">
-            <h2 id="upcoming-events-heading" class="section-header">Kommende events</h2>
-            @if (events.UpcomingEvents.Count == 0)
-            {
-                <p class="text-muted">Du har ingen kommende events.</p>
-            }
-            else
-            {
-                <div class="grid event-grid">
-                    @foreach (var ev in events.UpcomingEvents)
-                    {
-                        <EventCard @key="ev.Id"
-                                   Id="ev.Id"
-                                   Title="@ev.Title"
-                                   ShortDescription="@ev.ShortDescription"
-                                   DateTime="ev.DateTime"
-                                   Status="ev.Status"
-                                   Location="@ev.Location" />
-                    }
-                </div>
-            }
-        </section>
+        <div class="grid grid-2-aside gap-xl">
+            <div>
+                @if (events.UpcomingEvents.Count == 0 && events.PastEvents.Count == 0)
+                {
+                    <div class="surface card-body flex-column align-start gap-md">
+                        <p class="text-muted" role="status">Du er ikke tilmeldt nogen events endnu.</p>
+                        <a class="btn btn-primary" href="/events">Find et event</a>
+                    </div>
+                }
+                else
+                {
+                    <section class="section" aria-labelledby="upcoming-events-heading">
+                        <h2 id="upcoming-events-heading" class="section-header">Kommende events</h2>
+                        @if (events.UpcomingEvents.Count == 0)
+                        {
+                            <p class="text-muted">Du har ingen kommende events.</p>
+                        }
+                        else
+                        {
+                            <div class="grid event-grid">
+                                @foreach (var ev in events.UpcomingEvents)
+                                {
+                                    <EventCard @key="ev.Id"
+                                               Id="ev.Id"
+                                               Title="@ev.Title"
+                                               ShortDescription="@ev.ShortDescription"
+                                               DateTime="ev.DateTime"
+                                               Status="ev.Status"
+                                               Location="@ev.Location" />
+                                }
+                            </div>
+                        }
+                    </section>
 
-        <section class="section" aria-labelledby="past-events-heading">
-            <h2 id="past-events-heading" class="section-header">Tidligere events</h2>
-            @if (events.PastEvents.Count == 0)
-            {
-                <p class="text-muted">Du har ingen tidligere events.</p>
-            }
-            else
-            {
-                <div class="grid event-grid">
-                    @foreach (var ev in events.PastEvents)
-                    {
-                        <EventCard @key="ev.Id"
-                                   Id="ev.Id"
-                                   Title="@ev.Title"
-                                   ShortDescription="@ev.ShortDescription"
-                                   DateTime="ev.DateTime"
-                                   Status="ev.Status"
-                                   Location="@ev.Location"
-                                   IsPast="true" />
-                    }
-                </div>
-            }
-        </section>
+                    <section class="section" aria-labelledby="past-events-heading">
+                        <h2 id="past-events-heading" class="section-header">Tidligere events</h2>
+                        @if (events.PastEvents.Count == 0)
+                        {
+                            <p class="text-muted">Du har ingen tidligere events.</p>
+                        }
+                        else
+                        {
+                            <div class="grid event-grid">
+                                @foreach (var ev in events.PastEvents)
+                                {
+                                    <EventCard @key="ev.Id"
+                                               Id="ev.Id"
+                                               Title="@ev.Title"
+                                               ShortDescription="@ev.ShortDescription"
+                                               DateTime="ev.DateTime"
+                                               Status="ev.Status"
+                                               Location="@ev.Location"
+                                               IsPast="true" />
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+
+            <aside class="section" aria-labelledby="waiting-list-heading">
+                <h2 id="waiting-list-heading" class="section-header">Venteliste</h2>
+                @if (waitingList.Count == 0)
+                {
+                    <p class="text-muted">Du er ikke på ventelisten til nogen events endnu.</p>
+                }
+                else
+                {
+                    <div class="grid">
+                        @foreach (var ev in waitingList)
+                        {
+                            <EventCard @key="ev.Id"
+                                       Id="ev.Id"
+                                       Title="@ev.Title"
+                                       ShortDescription="@ev.ShortDescription"
+                                       DateTime="ev.DateTime"
+                                       Status="ev.Status"
+                                       Location="@ev.Location" />
+                        }
+                    </div>
+                }
+            </aside>
+        </div>
     }
 </div>
 
 @code {
     private MyEventsResponse? events;
+    private List<EventOverviewResponse>? waitingList;
     private string? error;
     private bool isLoading;
 
@@ -100,6 +131,7 @@
         isLoading = true;
         error = null;
         events = null;
+        waitingList = null;
         try
         {
             var state = await AuthState.GetAuthenticationStateAsync();
@@ -109,7 +141,13 @@
                 return;
             }
 
-            events = await EventService.GetJoinedEventsAsync();
+            // Both lists load at the same time; if either fails the page shows one error and "Prøv igen" reloads both.
+            var joinedTask = EventService.GetJoinedEventsAsync();
+            var waitingListTask = EventService.GetWaitingListEventsAsync();
+            await Task.WhenAll(joinedTask, waitingListTask);
+
+            events = joinedTask.Result;
+            waitingList = waitingListTask.Result;
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {

@@ -573,6 +573,27 @@ class EventRepositoryTest
         }
 
         @Test
+        @DisplayName("Returns only events the user is on the waiting list for")
+        void returnsOnlyWaitingListEventsForThatUser()
+        {
+            Event signedUp = persistEvent(1L);
+            Event waitingList = persistEvent(1L);
+            Event otherUsersWaitingList = persistEvent(1L);
+
+            persistParticipation(signedUp, 7L, ParticipationStatus.SIGNED_UP);
+            persistParticipation(waitingList, 7L, ParticipationStatus.WAITING_LIST);
+            persistParticipation(otherUsersWaitingList, 8L, ParticipationStatus.WAITING_LIST);
+            entityManager.flush();
+            entityManager.clear();
+
+            List<Event> result = eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST);
+
+            assertThat(result)
+                    .extracting(Event::getId)
+                    .containsExactly(waitingList.getId());
+        }
+
+        @Test
         @DisplayName("Returns an empty list when the user has not joined any events")
         void returnsEmptyListWithoutParticipations()
         {

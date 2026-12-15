@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -147,12 +148,36 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     public void getJoinedEvents(
             GetJoinedEventsRequest request,
             StreamObserver<EventListResponse> responseObserver) {
+        sendUserEvents(
+                request.getUserId(),
+                eventService::getJoinedEvents,
+                "joined events",
+                responseObserver);
+    }
+
+    @Override
+    public void getWaitingListEvents(
+            GetWaitingListEventsRequest request,
+            StreamObserver<EventListResponse> responseObserver) {
+        sendUserEvents(
+                request.getUserId(),
+                eventService::getWaitingListEvents,
+                "waiting list events",
+                responseObserver);
+    }
+
+    // Shared by the per-user event lists: validates the user id, loads the events and maps errors to gRPC status codes.
+    private void sendUserEvents(
+            long userId,
+            Function<Long, List<Event>> loadEvents,
+            String description,
+            StreamObserver<EventListResponse> responseObserver) {
         try {
-            if (request.getUserId() <= 0) {
+            if (userId <= 0) {
                 throw new IllegalArgumentException("User ID must be positive");
             }
 
-            List<Event> events = eventService.getJoinedEvents(request.getUserId());
+            List<Event> events = loadEvents.apply(userId);
 
             EventListResponse.Builder response = EventListResponse.newBuilder();
 
@@ -164,7 +189,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             responseObserver.onCompleted();
 
         } catch (IllegalArgumentException e) {
-            log.debug("Joined events request rejected: {}", e.getMessage());
+            log.debug("Request for {} rejected: {}", description, e.getMessage());
 
             responseObserver.onError(
                     Status.INVALID_ARGUMENT
@@ -173,7 +198,7 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
             );
 
         } catch (Exception e) {
-            log.error("Unexpected error while retrieving joined events", e);
+            log.error("Unexpected error while retrieving {}", description, e);
 
             responseObserver.onError(
                     Status.INTERNAL

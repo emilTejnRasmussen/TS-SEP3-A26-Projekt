@@ -699,4 +699,69 @@ public class UpdateEventAsync
             Assert.That(exception, Is.SameAs(failure));
         }
     }
+
+    [TestFixture]
+    public class GetWaitingListAsync
+    {
+        private FakeEventServiceClient grpcClient = null!;
+        private EventGrpcClient eventClient = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            grpcClient = new FakeEventServiceClient();
+            eventClient = new EventGrpcClient(grpcClient);
+        }
+
+        [Test]
+        public async Task SetsUserIdInRequest()
+        {
+            await eventClient.GetWaitingListAsync(42L);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(grpcClient.LastWaitingListRequest?.UserId, Is.EqualTo(42L));
+                Assert.That(grpcClient.LastJoinedRequest, Is.Null);
+            });
+        }
+
+        [Test]
+        public async Task MapsEvents()
+        {
+            grpcClient.Response = new Proto.EventListResponse
+            {
+                Events =
+                {
+                    new Proto.EventOverviewResponse
+                    {
+                        Id = 9,
+                        Title = "Event 9",
+                        ShortDescription = "Short description",
+                        Location = "Aarhus",
+                        DateTime = "2030-01-01T12:00:00",
+                        Status = Proto.EventStatus.Active
+                    }
+                }
+            };
+
+            var result = await eventClient.GetWaitingListAsync(42L);
+
+            Assert.That(result, Is.EqualTo(new[]
+            {
+                new EventOverviewResponse(9, "Event 9", "Short description", "Aarhus",
+                    new DateTime(2030, 1, 1, 12, 0, 0), EventStatus.Active)
+            }));
+        }
+
+        [Test]
+        public void PropagatesRpcException()
+        {
+            var failure = new RpcException(new Status(StatusCode.Unavailable, "Event server down"));
+            grpcClient.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(async () => await eventClient.GetWaitingListAsync(42L));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+    }
 }

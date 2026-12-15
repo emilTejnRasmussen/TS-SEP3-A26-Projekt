@@ -902,6 +902,39 @@ class EventServiceTest
         }
     }
 
+    @Nested
+    @DisplayName("getWaitingListEvents")
+    class GetWaitingListEvents
+    {
+
+        @Test
+        void returnsEventsTheUserIsOnTheWaitingListFor()
+        {
+            List<Event> events = List.of(createValidEvent());
+
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(events);
+
+            List<Event> result = eventService.getWaitingListEvents(7L);
+
+            assertAll(
+                    () -> assertThat(result).containsExactlyElementsOf(events),
+                    () -> verify(eventRepository)
+                            .findByParticipant(7L, ParticipationStatus.WAITING_LIST),
+                    () -> verifyNoMoreInteractions(eventRepository)
+            );
+        }
+
+        @Test
+        void returnsEmptyListWhenUserIsNotOnAnyWaitingList()
+        {
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(List.of());
+
+            assertThat(eventService.getWaitingListEvents(7L)).isEmpty();
+        }
+    }
+
     private Event createValidEvent()
     {
         Event event = new Event();

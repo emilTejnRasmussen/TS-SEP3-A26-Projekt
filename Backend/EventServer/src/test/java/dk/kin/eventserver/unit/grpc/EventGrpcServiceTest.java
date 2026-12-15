@@ -1502,6 +1502,68 @@ class EventGrpcServiceTest
         }
     }
 
+    @Nested
+    @DisplayName("getWaitingListEvents")
+    class GetWaitingListEvents
+    {
+
+        @Test
+        void passesUserIdToServiceAndMapsEvents()
+        {
+            when(eventService.getWaitingListEvents(7L))
+                    .thenReturn(List.of(createEvent(3L)));
+
+            grpcService.getWaitingListEvents(
+                    GetWaitingListEventsRequest.newBuilder().setUserId(7L).build(),
+                    listObserver);
+
+            verify(listObserver).onNext(listResponseCaptor.capture());
+
+            assertAll(
+                    () -> verify(eventService).getWaitingListEvents(7L),
+                    () -> verify(eventService, never()).getJoinedEvents(any()),
+                    () -> assertThat(listResponseCaptor.getValue().getEventsList())
+                            .extracting(EventOverviewResponse::getId)
+                            .containsExactly(3L),
+                    () -> verify(listObserver).onCompleted(),
+                    () -> verify(listObserver, never()).onError(any())
+            );
+        }
+
+        @Test
+        void rejectsNonPositiveUserId()
+        {
+            grpcService.getWaitingListEvents(
+                    GetWaitingListEventsRequest.newBuilder().setUserId(-1L).build(),
+                    listObserver);
+
+            verify(listObserver).onError(errorCaptor.capture());
+
+            assertAll(
+                    () -> assertThat(Status.fromThrowable(errorCaptor.getValue()).getCode())
+                            .isEqualTo(Status.Code.INVALID_ARGUMENT),
+                    () -> verifyNoInteractions(eventService),
+                    () -> verify(listObserver, never()).onNext(any())
+            );
+        }
+
+        @Test
+        void returnsInternalWhenServiceFails()
+        {
+            when(eventService.getWaitingListEvents(7L))
+                    .thenThrow(new RuntimeException("Database down"));
+
+            grpcService.getWaitingListEvents(
+                    GetWaitingListEventsRequest.newBuilder().setUserId(7L).build(),
+                    listObserver);
+
+            verify(listObserver).onError(errorCaptor.capture());
+
+            assertThat(Status.fromThrowable(errorCaptor.getValue()).getCode())
+                    .isEqualTo(Status.Code.INTERNAL);
+        }
+    }
+
     private CreateEventRequest createValidRequest()
     {
         return CreateEventRequest.newBuilder()

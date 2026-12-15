@@ -76,6 +76,10 @@ public class EventService {
         return eventRepository.findByParticipant(userId, ParticipationStatus.SIGNED_UP);
     }
 
+    public List<Event> getWaitingListEvents(Long userId) {
+        return eventRepository.findByParticipant(userId, ParticipationStatus.WAITING_LIST);
+    }
+
     public Optional<Event> getEventById(Long eventId) {
         return eventRepository.findByIdWithHostIds(eventId);
     }

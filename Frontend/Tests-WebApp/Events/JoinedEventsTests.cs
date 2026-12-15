@@ -38,6 +38,18 @@ public class JoinedEventsTests
             return Error is null ? Task.FromResult(Response) : Task.FromException<MyEventsResponse>(Error);
         }
 
+        public List<EventOverviewResponse> WaitingList { get; set; } = [];
+        public Exception? WaitingListError { get; set; }
+        public int WaitingListCalls { get; private set; }
+
+        public Task<List<EventOverviewResponse>> GetWaitingListEventsAsync()
+        {
+            WaitingListCalls++;
+            return WaitingListError is null
+                ? Task.FromResult(WaitingList)
+                : Task.FromException<List<EventOverviewResponse>>(WaitingListError);
+        }
+
         public Task<MyEventsResponse> GetMyEventsAsync() => throw new NotSupportedException();
         public Task<EventResponse> CreateAsync(CreateEventRequest request) => throw new NotSupportedException();
         public Task<EventResponse> CancelAsync(long eventId) => throw new NotSupportedException();
@@ -80,7 +92,7 @@ public class JoinedEventsTests
         var headings = cut.FindAll("h2").Select(h => h.TextContent).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(headings, Is.EqualTo(new[] { "Kommende events", "Tidligere events" }));
+            Assert.That(headings, Is.EqualTo(new[] { "Kommende events", "Tidligere events", "Venteliste" }));
             Assert.That(Links(cut, "upcoming"), Is.EqualTo(new[] { "/events/2", "/events/1" }));
             Assert.That(Links(cut, "past"), Is.EqualTo(new[] { "/events/4", "/events/3" }));
             Assert.That(cut.FindAll(".event-grid .event-card"), Has.Count.EqualTo(4));
@@ -203,6 +215,76 @@ public class JoinedEventsTests
         {
             Assert.That(service.Calls, Is.EqualTo(2));
             Assert.That(Links(cut, "upcoming"), Is.EqualTo(new[] { "/events/1" }));
+            Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
+        });
+    }
+
+    private static string?[] WaitingListLinks(IRenderedComponent<JoinedEvents> cut) =>
+        cut.FindAll("aside[aria-labelledby=waiting-list-heading] a")
+            .Select(link => link.GetAttribute("href")).ToArray();
+
+    [Test]
+    public void WaitingList_IsShownAsCardsInItsOwnAside()
+    {
+        service.Response = new MyEventsResponse([Event(1, DateTime.Now.AddDays(1))], []);
+        service.WaitingList = [Event(7, DateTime.Now.AddDays(2)), Event(8, DateTime.Now.AddDays(4))];
+
+        var cut = ctx.Render<JoinedEvents>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("#waiting-list-heading").TextContent, Is.EqualTo("Venteliste"));
+            Assert.That(WaitingListLinks(cut), Is.EqualTo(new[] { "/events/7", "/events/8" }));
+            Assert.That(Links(cut, "upcoming"), Is.EqualTo(new[] { "/events/1" }));
+        });
+    }
+
+    [Test]
+    public void EmptyWaitingList_ShowsEmptyText()
+    {
+        service.Response = new MyEventsResponse([Event(1, DateTime.Now.AddDays(1))], []);
+
+        var cut = ctx.Render<JoinedEvents>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("aside").TextContent,
+                Does.Contain("Du er ikke på ventelisten til nogen events endnu."));
+            Assert.That(WaitingListLinks(cut), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void NoJoinedEvents_StillShowsWaitingList()
+    {
+        service.WaitingList = [Event(7, DateTime.Now.AddDays(2))];
+
+        var cut = ctx.Render<JoinedEvents>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cut.Find("[role=status]").TextContent, Is.EqualTo("Du er ikke tilmeldt nogen events endnu."));
+            Assert.That(WaitingListLinks(cut), Is.EqualTo(new[] { "/events/7" }));
+        });
+    }
+
+    [Test]
+    public void WaitingListFailure_ShowsErrorAndRetryReloadsBothLists()
+    {
+        service.WaitingListError = new HttpRequestException("Internal connection details");
+        var cut = ctx.Render<JoinedEvents>();
+        Assert.That(cut.Find("[role=alert]").TextContent,
+            Is.EqualTo("Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt."));
+        service.WaitingListError = null;
+        service.WaitingList = [Event(7, DateTime.Now.AddDays(2))];
+
+        cut.Find("button").Click();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.Calls, Is.EqualTo(2));
+            Assert.That(service.WaitingListCalls, Is.EqualTo(2));
+            Assert.That(WaitingListLinks(cut), Is.EqualTo(new[] { "/events/7" }));
             Assert.That(cut.FindAll("[role=alert]"), Is.Empty);
         });
     }

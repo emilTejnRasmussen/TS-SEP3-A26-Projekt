@@ -189,6 +189,12 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
         return SplitByDate(await eventClient.GetJoinedAsync(userId));
     }
 
+    // Only upcoming events: a waiting list place for an event that is over has no use.
+    public async Task<List<EventOverviewResponse>> GetWaitingListEventsAsync(long userId)
+    {
+        return SplitByDate(await eventClient.GetWaitingListAsync(userId)).UpcomingEvents;
+    }
+
     private static MyEventsResponse SplitByDate(List<EventOverviewResponse> events)
     {
         var now = DateTime.Now;

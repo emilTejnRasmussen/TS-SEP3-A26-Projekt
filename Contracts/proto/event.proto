@@ -11,6 +11,7 @@ service EventService {
   rpc CreateEvent (CreateEventRequest) returns (EventResponse);
   rpc GetManyEvents (GetManyEventsRequest) returns (EventListResponse);
   rpc GetJoinedEvents (GetJoinedEventsRequest) returns (EventListResponse);
+  rpc GetWaitingListEvents (GetWaitingListEventsRequest) returns (EventListResponse);
   rpc GetEventDetails (GetEventDetailsRequest) returns (EventDetailsResponse);
   rpc BrowseEvents (BrowseEventsRequest) returns (BrowseEventsResponse);
   rpc CancelEvent (CancelEventRequest) returns (EventResponse);
@@ -112,6 +113,11 @@ message GetManyEventsRequest {
 
 // GetJoinedEvents
 message GetJoinedEventsRequest {
+  int64 user_id = 1;
+}
+
+// GetWaitingListEvents
+message GetWaitingListEventsRequest {
   int64 user_id = 1;
 }
 

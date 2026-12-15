@@ -17,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -602,6 +604,50 @@ class EventGrpcServiceTest
 
                     () -> assertThat(item.getStatus())
                             .isEqualTo(EventStatus.EVENT_STATUS_ACTIVE),
+
+                    () -> verify(browseObserver, never())
+                            .onError(any())
+            );
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "10, 0, 10",
+                "10, 4, 6",
+                "10, 10, 0",
+                "10, 12, 0"
+        })
+        void calculatesAvailableSpots(
+                int maxParticipants,
+                long participantCount,
+                int expectedAvailableSpots)
+        {
+            Event event = createEvent(1L);
+            event.setMaxParticipants(maxParticipants);
+
+            when(eventService.browseEvents(
+                    0, 20, null, null, null))
+                    .thenReturn(new PageImpl<>(List.of(event)));
+
+            when(participationService.getParticipantCount(event.getId()))
+                    .thenReturn(participantCount);
+
+            grpcService.browseEvents(request, browseObserver);
+
+            verify(browseObserver)
+                    .onNext(browseResponseCaptor.capture());
+
+            EventBrowseItem item =
+                    browseResponseCaptor.getValue().getEvents(0);
+
+            assertAll(
+                    () -> assertThat(item.getAvailableSpots())
+                            .isEqualTo(expectedAvailableSpots),
+
+                    () -> verify(participationService)
+                            .getParticipantCount(event.getId()),
+
+                    () -> verify(browseObserver).onCompleted(),
 
                     () -> verify(browseObserver, never())
                             .onError(any())

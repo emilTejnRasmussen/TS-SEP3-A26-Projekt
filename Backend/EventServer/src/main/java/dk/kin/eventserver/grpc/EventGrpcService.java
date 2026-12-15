@@ -389,6 +389,10 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
     }
 
     private EventBrowseItem toBrowseItem(Event event) {
+        long participantCount = participationService.getParticipantCount(event.getId());
+
+        int availableSpots = (int) Math.max(0, event.getMaxParticipants() - participantCount);
+
         return EventBrowseItem.newBuilder()
                 .setId(event.getId())
                 .setTitle(event.getTitle())
@@ -396,11 +400,8 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                 .setDateTime(event.getDateTime().toString())
                 .addAllHostIds(event.getHostIds())
                 .setStatus(toGrpcStatus(event.getStatus()))
-
-                // TODO: Map safe location
-                // TODO: Map primary host ID
-                // TODO: Calculate available spots
-
+                .setLocation(event.getLocation())
+                .setAvailableSpots(availableSpots)
                 .build();
     }
 

@@ -12,6 +12,7 @@ import dk.kin.eventserver.services.EventService;
 import dk.kin.eventserver.services.NotificationService;
 import dk.kin.eventserver.entities.NotificationType;
 import dk.kin.eventserver.services.ParticipationService;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
@@ -865,6 +866,72 @@ class EventServiceTest
             assertThat(event.getTitle()).isEqualTo("Original title");
             assertThat(event.getMaxParticipants()).isEqualTo(10);
             verifyNoInteractions(participationService, notificationService);
+        }
+    }
+
+    @Nested
+    @DisplayName("getJoinedEvents")
+    class GetJoinedEvents
+    {
+
+        @Test
+        void returnsEventsTheUserIsSignedUpFor()
+        {
+            List<Event> events = List.of(createValidEvent(), createValidEvent());
+
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.SIGNED_UP))
+                    .thenReturn(events);
+
+            List<Event> result = eventService.getJoinedEvents(7L);
+
+            assertAll(
+                    () -> assertThat(result).containsExactlyElementsOf(events),
+                    () -> verify(eventRepository)
+                            .findByParticipant(7L, ParticipationStatus.SIGNED_UP),
+                    () -> verifyNoMoreInteractions(eventRepository)
+            );
+        }
+
+        @Test
+        void returnsEmptyListWhenUserHasNotJoinedAnyEvents()
+        {
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.SIGNED_UP))
+                    .thenReturn(List.of());
+
+            assertThat(eventService.getJoinedEvents(7L)).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("getWaitingListEvents")
+    class GetWaitingListEvents
+    {
+
+        @Test
+        void returnsEventsTheUserIsOnTheWaitingListFor()
+        {
+            List<Event> events = List.of(createValidEvent());
+
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(events);
+
+            List<Event> result = eventService.getWaitingListEvents(7L);
+
+            assertAll(
+                    () -> assertThat(result).containsExactlyElementsOf(events),
+                    () -> verify(eventRepository)
+                            .findByParticipant(7L, ParticipationStatus.WAITING_LIST),
+                    () -> verifyNoMoreInteractions(eventRepository)
+            );
+        }
+
+        @Test
+        void returnsEmptyListWhenUserIsNotOnAnyWaitingList()
+        {
+            when(eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST))
+                    .thenReturn(List.of());
+
+            assertThat(eventService.getWaitingListEvents(7L)).isEmpty();
         }
     }
 

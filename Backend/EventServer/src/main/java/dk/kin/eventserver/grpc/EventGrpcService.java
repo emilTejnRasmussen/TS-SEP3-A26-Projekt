@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -134,6 +135,69 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
 
         } catch (Exception e) {
             log.error("Unexpected error while retrieving all events", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
+    @Override
+    public void getJoinedEvents(
+            GetJoinedEventsRequest request,
+            StreamObserver<EventListResponse> responseObserver) {
+        sendUserEvents(
+                request.getUserId(),
+                eventService::getJoinedEvents,
+                "joined events",
+                responseObserver);
+    }
+
+    @Override
+    public void getWaitingListEvents(
+            GetWaitingListEventsRequest request,
+            StreamObserver<EventListResponse> responseObserver) {
+        sendUserEvents(
+                request.getUserId(),
+                eventService::getWaitingListEvents,
+                "waiting list events",
+                responseObserver);
+    }
+
+    private void sendUserEvents(
+            long userId,
+            Function<Long, List<Event>> loadEvents,
+            String description,
+            StreamObserver<EventListResponse> responseObserver) {
+        try {
+            if (userId <= 0) {
+                throw new IllegalArgumentException("User ID must be positive");
+            }
+
+            List<Event> events = loadEvents.apply(userId);
+
+            EventListResponse.Builder response = EventListResponse.newBuilder();
+
+            for (Event event : events) {
+                response.addEvents(toEventOverviewResponse(event));
+            }
+
+            responseObserver.onNext(response.build());
+            responseObserver.onCompleted();
+
+        } catch (IllegalArgumentException e) {
+            log.debug("Request for {} rejected: {}", description, e.getMessage());
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while retrieving {}", description, e);
 
             responseObserver.onError(
                     Status.INTERNAL

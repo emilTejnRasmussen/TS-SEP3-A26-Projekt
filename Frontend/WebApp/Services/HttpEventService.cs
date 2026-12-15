@@ -37,6 +37,22 @@ public class HttpEventService(HttpClient client) : IEventService
                ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
     }
 
+    public async Task<MyEventsResponse> GetJoinedEventsAsync()
+    {
+        using var response = await client.GetAsync(ApiEndpoints.JoinedEvents);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
+    }
+
+    public async Task<List<EventOverviewResponse>> GetWaitingListEventsAsync()
+    {
+        using var response = await client.GetAsync(ApiEndpoints.WaitingListEvents);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<List<EventOverviewResponse>>()
+               ?? throw new ApiException("Serveren returnerede ikke en venteliste.");
+    }
+
     public async Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request)
     {
         using var response = await client.GetAsync(BuildBrowseUrl(request));

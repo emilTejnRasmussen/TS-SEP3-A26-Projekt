@@ -1,6 +1,7 @@
 package dk.kin.eventserver.repositories;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -17,6 +18,11 @@ import java.util.Optional;
 public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecificationExecutor<Event>
 {
     List<Event> findByHostIdsContaining(Long hostId);
+
+    @Query("SELECT p.event FROM Participates p WHERE p.userId = :userId AND p.status = :status")
+    List<Event> findByParticipant(
+            @Param("userId") Long userId,
+            @Param("status") ParticipationStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Event e WHERE e.id = :id")

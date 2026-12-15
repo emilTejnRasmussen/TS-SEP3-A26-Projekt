@@ -181,7 +181,21 @@ public class EventService(IEventGrpcClient eventClient, IUserRepository userRepo
 
     public async Task<MyEventsResponse> GetMyEventsAsync(long userId)
     {
-        var events = await GetManyAsync(userId);
+        return SplitByDate(await GetManyAsync(hostId: userId));
+    }
+
+    public async Task<MyEventsResponse> GetJoinedEventsAsync(long userId)
+    {
+        return SplitByDate(await eventClient.GetJoinedAsync(userId));
+    }
+
+    public async Task<List<EventOverviewResponse>> GetWaitingListEventsAsync(long userId)
+    {
+        return SplitByDate(await eventClient.GetWaitingListAsync(userId)).UpcomingEvents;
+    }
+
+    private static MyEventsResponse SplitByDate(List<EventOverviewResponse> events)
+    {
         var now = DateTime.Now;
 
         var upcomingEvents = events

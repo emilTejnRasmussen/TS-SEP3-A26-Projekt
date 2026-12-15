@@ -79,6 +79,28 @@ public class EventsController(IEventService eventService) : ApiControllerBase
     }
 
     [Authorize]
+    [HttpGet("joined")]
+    public async Task<IActionResult> GetJoinedEvents()
+    {
+        var userId = User.GetUserId();
+
+        var response = await eventService.GetJoinedEventsAsync(userId);
+
+        return Ok(response);
+    }
+
+    [Authorize]
+    [HttpGet("waitinglist")]
+    public async Task<IActionResult> GetWaitingListEvents()
+    {
+        var userId = User.GetUserId();
+
+        var response = await eventService.GetWaitingListEventsAsync(userId);
+
+        return Ok(response);
+    }
+
+    [Authorize]
     [HttpPost("{eventId:long}/cancel-event")]
     public async Task<IActionResult> CancelEvent([FromRoute] long eventId)
     {

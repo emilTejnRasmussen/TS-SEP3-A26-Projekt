@@ -86,6 +86,44 @@ public class FakeEventService : IEventService
         return Task.FromResult(MyEvents);
     }
 
+    public MyEventsResponse JoinedEvents { get; set; } = new([], []);
+
+    public long? LastJoinedUserId { get; private set; }
+
+    public int GetJoinedEventsCalls { get; private set; }
+
+    public Task<MyEventsResponse> GetJoinedEventsAsync(long userId)
+    {
+        LastJoinedUserId = userId;
+        GetJoinedEventsCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<MyEventsResponse>(Failure);
+        }
+
+        return Task.FromResult(JoinedEvents);
+    }
+
+    public List<EventOverviewResponse> WaitingListEvents { get; set; } = [];
+
+    public long? LastWaitingListUserId { get; private set; }
+
+    public int GetWaitingListEventsCalls { get; private set; }
+
+    public Task<List<EventOverviewResponse>> GetWaitingListEventsAsync(long userId)
+    {
+        LastWaitingListUserId = userId;
+        GetWaitingListEventsCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<List<EventOverviewResponse>>(Failure);
+        }
+
+        return Task.FromResult(WaitingListEvents);
+    }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {

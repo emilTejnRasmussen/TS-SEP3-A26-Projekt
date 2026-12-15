@@ -14,13 +14,13 @@ public static class TestJwtTokenGenerator
         Enumerable.Repeat((byte)42, 32).ToArray();
 
     public static string GenerateToken(long userId)
+        => GenerateTokenWithSubject(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public static string GenerateTokenWithSubject(string? subject)
     {
-        var claims = new[]
-        {
-            new Claim(
-                JwtRegisteredClaimNames.Sub,
-                userId.ToString())
-        };
+        Claim[] claims = subject is null
+            ? []
+            : [new Claim(JwtRegisteredClaimNames.Sub, subject)];
 
         var credentials = new SigningCredentials(
             new SymmetricSecurityKey(KeyBytes),

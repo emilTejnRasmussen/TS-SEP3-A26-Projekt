@@ -1,6 +1,7 @@
 package dk.kin.eventserver.grpc;
 
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.EventDetails;
 import dk.kin.eventserver.entities.Participates;
 import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.exceptions.EventNotFoundException;
@@ -358,6 +359,103 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
         }
     }
 
+    @Override
+    public void updateEvent(
+            UpdateEventRequest request,
+            StreamObserver<EventResponse> responseObserver) {
+
+        try {
+            validateUpdateRequest(request);
+
+            EventDetails details = new EventDetails(
+                    request.getTitle(),
+                    request.getShortDescription(),
+                    request.getLongDescription(),
+                    request.getLocation(),
+                    request.getMaxParticipants(),
+                    LocalDateTime.parse(request.getDateTime())
+            );
+
+            Event event = eventService.updateEvent(
+                    request.getEventId(),
+                    request.getUserId(),
+                    details
+            );
+
+            responseObserver.onNext(toEventResponse(event));
+            responseObserver.onCompleted();
+
+        } catch (DateTimeParseException e) {
+            log.debug("Event update rejected: Invalid date format");
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription("Invalid date format")
+                            .asRuntimeException()
+            );
+
+        } catch (ConstraintViolationException e) {
+            String errors = e.getConstraintViolations().stream()
+                    .map(violation ->
+                            violation.getPropertyPath()
+                                    + ": " + violation.getMessage())
+                    .collect(Collectors.joining("; "));
+
+            log.debug("Event update rejected: Validation failed");
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(errors)
+                            .asRuntimeException()
+            );
+
+        } catch (IllegalArgumentException e) {
+            log.debug("Event update rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.INVALID_ARGUMENT
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (EventNotFoundException e) {
+            log.debug("Event update rejected: Event not found");
+
+            responseObserver.onError(
+                    Status.NOT_FOUND
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (ForbiddenOperationException e) {
+            log.debug("Event update rejected: User is not a host");
+
+            responseObserver.onError(
+                    Status.PERMISSION_DENIED
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (IllegalStateException e) {
+            log.debug("Event update rejected: {}", e.getMessage());
+
+            responseObserver.onError(
+                    Status.FAILED_PRECONDITION
+                            .withDescription(e.getMessage())
+                            .asRuntimeException()
+            );
+
+        } catch (Exception e) {
+            log.error("Unexpected error while updating event", e);
+
+            responseObserver.onError(
+                    Status.INTERNAL
+                            .withDescription("An unexpected error occurred")
+                            .asRuntimeException()
+            );
+        }
+    }
+
     private void validateBrowseRequest(BrowseEventsRequest request) {
         if (request.getPage() < 0) {
             throw new IllegalArgumentException(
@@ -385,6 +483,16 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
         if (request.getUserId() <= 0) {
             throw new IllegalArgumentException(
                     "User ID must be positive");
+        }
+    }
+
+    private void validateUpdateRequest(UpdateEventRequest request) {
+        if (request.getEventId() <= 0) {
+            throw new IllegalArgumentException("Event ID must be positive");
+        }
+
+        if (request.getUserId() <= 0) {
+            throw new IllegalArgumentException("User ID must be positive");
         }
     }
 

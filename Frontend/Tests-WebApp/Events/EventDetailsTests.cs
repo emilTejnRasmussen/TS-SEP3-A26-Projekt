@@ -43,6 +43,7 @@ public class EventDetailsTests
         }
 
         public Task<EventResponse> CreateAsync(CreateEventRequest request) => throw new NotSupportedException();
+        public Task<EventResponse> UpdateAsync(long eventId, UpdateEventRequest request) => throw new NotSupportedException();
         public Task<MyEventsResponse> GetMyEventsAsync() => throw new NotSupportedException();
         public Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request) => throw new NotSupportedException();
     }
@@ -61,6 +62,41 @@ public class EventDetailsTests
         {
             Calls++;
             return Task.FromResult(new ParticipationResponse(eventId, "Cancelled", 0));
+        }
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        private readonly List<ManualTimer> timers = [];
+
+        public override DateTimeOffset GetUtcNow() => now;
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(callback, state, now + dueTime);
+            timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan amount)
+        {
+            now += amount;
+            foreach (var timer in timers.ToArray())
+            {
+                if (!timer.Disposed && timer.Due <= now) timer.Fire();
+            }
+        }
+
+        private sealed class ManualTimer(TimerCallback callback, object? state, DateTimeOffset due) : ITimer
+        {
+            public DateTimeOffset Due { get; } = due;
+            public bool Disposed { get; private set; }
+            public void Fire() => callback(state);
+            public bool Change(TimeSpan dueTime, TimeSpan period) => throw new NotSupportedException();
+            public void Dispose() => Disposed = true;
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
         }
     }
 
@@ -93,6 +129,62 @@ public class EventDetailsTests
         ctx.Render<EventDetails>(parameters => parameters.Add(p => p.Id, EventId));
 
     [Test]
+    public void HostOfActiveUpcomingEvent_SeesEditLinkAlongsideCancellation()
+    {
+        events.Details = Details(isHost: true);
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            var edit = cut.Find("a[href='/events/7/edit']");
+            Assert.That(edit.TextContent.Trim(), Is.EqualTo("Rediger event"));
+            Assert.That(edit.ClassList, Does.Contain("btn"));
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task EventReachesStartTime_RemovesEditAndCancellationWithoutReloading()
+    {
+        var clock = new ManualClock();
+        events.Details = Details(isHost: true) with { DateTime = clock.GetLocalNow().DateTime.AddSeconds(1) };
+        var cut = ctx.Render<EventDetails>(parameters => parameters
+            .Add(p => p.Id, EventId)
+            .Add(p => p.Clock, clock));
+        Assert.That(cut.FindAll("a[href='/events/7/edit']"), Has.Count.EqualTo(1));
+        Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Has.Count.EqualTo(1));
+
+        await cut.InvokeAsync(() => clock.Advance(TimeSpan.FromSeconds(1)));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.FindAll("a[href='/events/7/edit']"), Is.Empty);
+            Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+            Assert.That(events.DetailsRequests, Is.EqualTo(1));
+            Assert.That(events.CancelledIds, Is.Empty);
+            Assert.That(participations.Calls, Is.Zero);
+        });
+    }
+
+    [TestCase(false, EventStatus.Active, 1)]
+    [TestCase(true, EventStatus.Cancelled, 1)]
+    [TestCase(true, EventStatus.Active, -1)]
+    [TestCase(true, EventStatus.Unspecified, 1)]
+    public void IneligibleEvent_OffersNoEditAction(bool isHost, EventStatus status, int daysUntilStart)
+    {
+        events.Details = Details(status, isHost) with { DateTime = DateTime.Now.AddDays(daysUntilStart) };
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.That(cut.FindAll("a[href='/events/7/edit']"), Is.Empty);
+            Assert.That(cut.Markup, Does.Not.Contain("Rediger event"));
+        });
+    }
+
+    [Test]
     public void HostOfActiveEvent_SeesWorkingCancelButton()
     {
         events.Details = Details(isHost: true);
@@ -119,6 +211,7 @@ public class EventDetailsTests
             Assert.That(cut.Find(".banner-content").TextContent, Is.EqualTo("Dette event er aflyst."));
             Assert.That(cut.Find("[role=status]").TextContent, Does.Contain("er aflyst"));
             Assert.That(cut.FindAll("button[aria-haspopup=dialog]"), Is.Empty);
+            Assert.That(cut.FindAll("a[href='/events/7/edit']"), Is.Empty);
             Assert.That(cut.Find(".badge").TextContent, Is.EqualTo("Aflyst"));
             Assert.That(cut.Markup, Does.Not.Contain("ledige pladser"));
             Assert.That(events.DetailsRequests, Is.EqualTo(1));

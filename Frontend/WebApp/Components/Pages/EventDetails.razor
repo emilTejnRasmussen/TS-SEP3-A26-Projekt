@@ -1,4 +1,5 @@
 @page "/events/{id:long}"
+@implements IDisposable
 
 @using System.Globalization
 @using System.Net
@@ -320,15 +321,19 @@
                     }
                     else if (eventDetails.IsHost)
                     {
-                        <button type="button" class="btn btn-primary">
-                            Rediger event
-                        </button>
+                        @if (!HasEventStarted)
+                        {
+                            <a href="@($"/events/{eventDetails.Id}/edit")" class="btn btn-primary">
+                                Rediger event
+                            </a>
+                        }
 
                         <EventCancellationButton @key="eventDetails.Id"
                                                  EventId="eventDetails.Id"
                                                  Title="@eventDetails.Title"
                                                  StartsAt="eventDetails.DateTime"
                                                  Status="eventDetails.Status"
+                                                 Clock="Clock"
                                                  OnCancelled="HandleCancelled" />
                     }
                     else if (eventDetails.IsSignedUp)
@@ -466,6 +471,8 @@
     [Parameter]
     public long Id { get; set; }
 
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;
+
     private static readonly CultureInfo DanishCulture =
         CultureInfo.GetCultureInfo("da-DK");
 
@@ -478,10 +485,12 @@
     private bool isLoading;
     private bool isProcessing;
     private bool isAuthenticated;
+    private ITimer? editExpiryTimer;
+    private bool disposed;
 
     private bool HasEventStarted =>
         eventDetails is not null &&
-        eventDetails.DateTime <= DateTime.Now;
+        eventDetails.DateTime <= Clock.GetLocalNow().DateTime;
 
     private bool IsCancelled =>
         eventDetails?.Status == EventStatus.Cancelled;
@@ -502,6 +511,8 @@
         isLoading = true;
         error = null;
         eventDetails = null;
+        editExpiryTimer?.Dispose();
+        editExpiryTimer = null;
 
         try
         {
@@ -511,6 +522,7 @@
                 authState.User.Identity?.IsAuthenticated == true;
 
             eventDetails = await EventService.GetByIdAsync(Id);
+            ScheduleEditExpiry();
         }
         catch (ApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
@@ -558,6 +570,7 @@
             Status = updated.Status
         };
 
+        ScheduleEditExpiry();
         actionError = null;
         actionMessage = $"Eventet \"{updated.Title}\" er aflyst.";
     }
@@ -650,6 +663,32 @@
         {
             isProcessing = false;
         }
+    }
+
+    private void ScheduleEditExpiry()
+    {
+        editExpiryTimer?.Dispose();
+        editExpiryTimer = null;
+        if (disposed || eventDetails is not { IsHost: true } || !IsActive || HasEventStarted) return;
+
+        var remaining = eventDetails.DateTime - Clock.GetLocalNow().DateTime;
+        var due = remaining > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : remaining;
+        editExpiryTimer = Clock.CreateTimer(state =>
+        {
+            if (disposed) return;
+            _ = InvokeAsync(() =>
+            {
+                if (disposed) return;
+                ScheduleEditExpiry();
+                StateHasChanged();
+            });
+        }, null, due > TimeSpan.Zero ? due : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        editExpiryTimer?.Dispose();
     }
 
     private static string GetInitials(string name)

@@ -27,6 +27,16 @@ public class FakeEventGrpcClient : IEventGrpcClient
 
     public EventResponse? CancelResponse { get; set; }
 
+    public long? LastUpdatedEventId { get; private set; }
+
+    public long? LastUpdatingUserId { get; private set; }
+
+    public UpdateEventRequest? LastUpdateRequest { get; private set; }
+
+    public int UpdateCalls { get; private set; }
+
+    public EventResponse? UpdateResponse { get; set; }
+
 
     public Task<EventResponse> CancelEventAsync(long eventId, long userId)
     {
@@ -106,5 +116,26 @@ public class FakeEventGrpcClient : IEventGrpcClient
         }
 
         return Task.FromResult(BrowseResponse);
+    }
+
+    public Task<EventResponse> UpdateEventAsync(
+        long eventId,
+        long userId,
+        UpdateEventRequest request)
+    {
+        LastUpdatedEventId = eventId;
+        LastUpdatingUserId = userId;
+        LastUpdateRequest = request;
+        UpdateCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventResponse>(Failure);
+        }
+
+        return Task.FromResult(
+            UpdateResponse ?? throw new InvalidOperationException(
+                "UpdateResponse has not been configured.")
+        );
     }
 }

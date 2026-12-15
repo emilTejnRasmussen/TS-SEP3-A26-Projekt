@@ -10,4 +10,5 @@ public interface IEventService
     Task<MyEventsResponse> GetMyEventsAsync(long userId);
     Task<EventBrowseResponse> BrowseEventsAsync(EventBrowseRequest request);
     Task<EventResponse> CancelEventAsync(long eventId, long userId);
+    Task<EventResponse> UpdateEventAsync(long eventId, long userId, UpdateEventRequest request);
 }

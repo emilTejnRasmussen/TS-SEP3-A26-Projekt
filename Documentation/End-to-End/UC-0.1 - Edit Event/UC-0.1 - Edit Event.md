@@ -75,3 +75,5 @@ Har fået ai til at omskrive usecase beskrivelsen til md for denne - har oprette
 - The event's identity, hosts and existing registered participants cannot be modified through this use case.
 - Authorization, event state and participant capacity must be verified against the current state of the event when saving.
 - Changes to event capacity and promotion of waiting-list users must be performed as one consistent operation.
+- Event details, participation changes and their notifications commit in the same transaction. A failure creating notifications rolls back the complete update.
+- Following #77, event-update notifications are created only when the title, location, date/time or maximum capacity changes. Unchanged saves and description-only changes do not create event-update notifications. Promoted users also receive a participation-status notification.

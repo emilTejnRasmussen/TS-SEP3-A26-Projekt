@@ -166,7 +166,6 @@ public class EventGrpcService extends EventServiceGrpc.EventServiceImplBase {
                 responseObserver);
     }
 
-    // Shared by the per-user event lists: validates the user id, loads the events and maps errors to gRPC status codes.
     private void sendUserEvents(
             long userId,
             Function<Long, List<Event>> loadEvents,

@@ -141,7 +141,6 @@
                 return;
             }
 
-            // Both lists load at the same time; if either fails the page shows one error and "Prøv igen" reloads both.
             var joinedTask = EventService.GetJoinedEventsAsync();
             var waitingListTask = EventService.GetWaitingListEventsAsync();
             await Task.WhenAll(joinedTask, waitingListTask);

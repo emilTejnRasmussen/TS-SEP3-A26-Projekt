@@ -177,6 +177,7 @@ public class GlobalExceptionHandlerTests
         [TestCase(StatusCode.NotFound, ErrorCodes.EventNotFound)]
         [TestCase(StatusCode.InvalidArgument, ErrorCodes.EventInvalid)]
         [TestCase(StatusCode.FailedPrecondition, ErrorCodes.EventConflict)]
+        [TestCase(StatusCode.PermissionDenied, ErrorCodes.Forbidden)]
         [TestCase(StatusCode.Internal, ErrorCodes.ServerError)]
         public async Task ReturnsCodeFromGrpcStatus(StatusCode grpcStatus, string expectedCode)
         {

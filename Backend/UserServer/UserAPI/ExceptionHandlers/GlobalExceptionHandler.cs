@@ -68,6 +68,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             StatusCode.InvalidArgument => ErrorCodes.EventInvalid,
             StatusCode.NotFound => ErrorCodes.EventNotFound,
             StatusCode.AlreadyExists or StatusCode.FailedPrecondition => ErrorCodes.EventConflict,
+            StatusCode.PermissionDenied => ErrorCodes.Forbidden,
             StatusCode.Unavailable => ErrorCodes.ServerUnavailable,
             StatusCode.DeadlineExceeded => ErrorCodes.ServerTimeout,
             _ => ErrorCodes.ServerError

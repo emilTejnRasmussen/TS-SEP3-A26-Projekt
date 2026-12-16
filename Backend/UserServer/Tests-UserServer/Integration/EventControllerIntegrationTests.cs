@@ -231,6 +231,6 @@ public class EventControllerIntegrationTests
     private static async Task<string?> ReadError(HttpResponseMessage response)
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.GetProperty("error").GetString();
+        return document.RootElement.GetProperty("message").GetString();
     }
 }

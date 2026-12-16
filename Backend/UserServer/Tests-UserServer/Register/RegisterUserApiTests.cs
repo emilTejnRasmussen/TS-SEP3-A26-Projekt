@@ -1,4 +1,5 @@
 using System.Net;
+using DTO;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -82,8 +83,23 @@ public class RegisterUserApiTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(body.RootElement.GetProperty("error").GetString(), Is.Not.Null.And.Not.Empty);
+        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo(ErrorCodes.EmailTaken));
+        Assert.That(body.RootElement.GetProperty("message").GetString(), Is.Not.Null.And.Not.Empty);
         Assert.That(body.RootElement.TryGetProperty("token", out _), Is.False);
+    }
+
+    [Test]
+    public async Task Register_InvalidModel_Returns400WithFieldCodes()
+    {
+        var response = await Register(Body(name: "", email: "ikke-en-mail", password: "kort"));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var errors = body.RootElement.GetProperty("errors");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(body.RootElement.GetProperty("code").GetString(), Is.EqualTo(ErrorCodes.ValidationFailed));
+        Assert.That(errors.GetProperty("Name")[0].GetString(), Is.EqualTo(ErrorCodes.Required));
+        Assert.That(errors.GetProperty("Email")[0].GetString(), Is.EqualTo(ErrorCodes.InvalidEmail));
+        Assert.That(errors.GetProperty("Password")[0].GetString(), Is.EqualTo(ErrorCodes.With(ErrorCodes.MinLength, 8)));
     }
 
     // REG-02 boundary: samme e-mail med andre store/små bogstaver

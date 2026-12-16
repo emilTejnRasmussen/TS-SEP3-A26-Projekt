@@ -1,5 +1,6 @@
 using System.Net;
 using AngleSharp.Dom;
+using DTO;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Tests_WebApp.Fakes;
@@ -82,7 +83,7 @@ public class RegisterPageTests
     public void Submit_EmailAlreadyInUse_StaysAndShowsError()
     {
         // Arrange
-        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict));
+        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict, ErrorCodes.EmailTaken));
         Fill();
 
         // Act
@@ -106,7 +107,7 @@ public class RegisterPageTests
 
         // Assert
         var alert = cut.Find("[role=alert]").TextContent;
-        Assert.That(alert, Does.Contain("Kunne ikke oprette konto"));
+        Assert.That(alert, Does.Contain("ikke gyldige"));
         Assert.That(alert, Does.Not.Contain("Some technical error"));
     }
 
@@ -193,7 +194,7 @@ public class RegisterPageTests
     {
         // Arrange
         nav.NavigateTo("/register?returnUrl=%2Fevents%2Fcreate");
-        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict));
+        auth.Responses.Enqueue(() => throw new ApiException("Email is already registered", HttpStatusCode.Conflict, ErrorCodes.EmailTaken));
         Fill();
         Submit();
 

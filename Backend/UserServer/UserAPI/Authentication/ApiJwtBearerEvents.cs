@@ -1,3 +1,4 @@
+using DTO;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 namespace WebApi.Authentication;
@@ -31,7 +32,8 @@ public class ApiJwtBearerEvents : JwtBearerEvents
         context.Response.Headers.WWWAuthenticate = "Bearer";
 
         return context.Response.WriteAsJsonAsync(
-            new { error = "Authentication is required. Please log in again." },
+            new ApiError(StatusCodes.Status401Unauthorized, ErrorCodes.InvalidIdentity,
+                "Authentication is required. Please log in again."),
             context.HttpContext.RequestAborted);
     }
 
@@ -40,7 +42,8 @@ public class ApiJwtBearerEvents : JwtBearerEvents
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
 
         return context.Response.WriteAsJsonAsync(
-            new { error = "You do not have permission to perform this operation." },
+            new ApiError(StatusCodes.Status403Forbidden, ErrorCodes.Forbidden,
+                "You do not have permission to perform this operation."),
             context.HttpContext.RequestAborted);
     }
 }

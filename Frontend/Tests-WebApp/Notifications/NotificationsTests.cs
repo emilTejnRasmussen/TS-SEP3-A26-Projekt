@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Claims;
 using DTO.Event;
@@ -129,6 +130,27 @@ public class NotificationsTests
             Assert.That(items[1].TextContent, Does.Not.Contain("Aflyst"));
         });
         Assert.That(state.UnreadCount, Is.EqualTo(1));
+    }
+
+    [TestCase("2026-12-16T09:43:00", "16. december 2026 kl. 10.43", TestName = "CreatedAt_WinterTime_IsUtcPlusOne")]
+    [TestCase("2026-07-16T08:43:00", "16. juli 2026 kl. 10.43", TestName = "CreatedAt_SummerTime_IsUtcPlusTwo")]
+    [TestCase("2026-12-31T23:30:00", "1. januar 2027 kl. 00.30", TestName = "CreatedAt_LateEvening_IsShownOnNextDanishDate")]
+    [TestCase("2026-03-29T00:59:00", "29. marts 2026 kl. 01.59", TestName = "CreatedAt_JustBeforeSummerTimeStarts")]
+    [TestCase("2026-03-29T01:00:00", "29. marts 2026 kl. 03.00", TestName = "CreatedAt_WhenSummerTimeStarts")]
+    [TestCase("2026-10-25T00:59:00", "25. oktober 2026 kl. 02.59", TestName = "CreatedAt_JustBeforeSummerTimeEnds")]
+    [TestCase("2026-10-25T01:00:00", "25. oktober 2026 kl. 02.00", TestName = "CreatedAt_WhenSummerTimeEnds")]
+    public void CreatedAt_IsConvertedFromUtcToDanishTime(string utc, string expected)
+    {
+        var createdAt = DateTime.Parse(utc, CultureInfo.InvariantCulture);
+        service.Response = new NotificationListResponse([Notification(1, createdAt)], 1);
+
+        var page = ctx.Render<WebApp.Components.Pages.Notifications>();
+
+        page.WaitForAssertion(() =>
+        {
+            Assert.That(page.Find(".notification-time").TextContent.Trim(), Is.EqualTo(expected));
+            Assert.That(page.Find(".notification-item").GetAttribute("aria-label"), Does.EndWith(expected));
+        });
     }
 
     [Test]

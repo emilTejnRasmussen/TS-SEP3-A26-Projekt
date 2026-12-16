@@ -71,6 +71,7 @@
 
 @code {
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+    private static readonly TimeZoneInfo DanishTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
 
     private List<NotificationResponse>? notifications;
     private string? error;
@@ -166,8 +167,10 @@
         _ => "Der er sket en ændring i eventet."
     };
 
+    // CreatedAt is UTC, but arrives without a DateTimeKind.
     private static string FormatTime(DateTime createdAt) =>
-        createdAt.ToString("d. MMMM yyyy 'kl.' HH:mm", Danish);
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(createdAt, DateTimeKind.Utc), DanishTimeZone)
+            .ToString("d. MMMM yyyy 'kl.' HH:mm", Danish);
 
     private static string AriaLabel(NotificationResponse notification) =>
         $"{(notification.IsRead ? "" : "Ulæst: ")}{notification.EventTitle}. {Describe(notification.Type)} {FormatTime(notification.CreatedAt)}";

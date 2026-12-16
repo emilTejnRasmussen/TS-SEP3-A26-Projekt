@@ -1,0 +1,82 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<dialog @ref="element" class="surface card-body" lang="da"
+        aria-labelledby="@titleId" aria-describedby="@descriptionId" aria-busy="@(IsBusy ? "true" : "false")">
+    <div class="flex-column gap-md">
+        <h2 id="@titleId">@Title</h2>
+        <div id="@descriptionId">@ChildContent</div>
+        @if (Error is not null)
+        {
+            <p class="validation-message" role="alert">@Error</p>
+        }
+        @if (IsBusy)
+        {
+            <p class="text-muted" role="status">@BusyLabel</p>
+        }
+        <div class="flex flex-wrap justify-end gap-sm">
+            <button type="button" class="btn btn-secondary" data-dialog-dismiss autofocus
+                    disabled="@IsBusy" @onclick="DismissAsync">Fortryd</button>
+            <button type="button" class="btn btn-primary" disabled="@(IsBusy || !CanConfirm)" @onclick="ConfirmAsync">
+                @(IsBusy ? BusyLabel : ConfirmLabel)
+            </button>
+        </div>
+    </div>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+    [Parameter, EditorRequired] public string ConfirmLabel { get; set; } = "";
+    [Parameter] public string BusyLabel { get; set; } = "Arbejder...";
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public bool CanConfirm { get; set; } = true;
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    private readonly string titleId = $"confirmation-title-{Guid.NewGuid():N}";
+    private readonly string descriptionId = $"confirmation-description-{Guid.NewGuid():N}";
+    private ElementReference element;
+    private IJSObjectReference? module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Components/ConfirmationDialog.razor.js");
+        await module.InvokeVoidAsync("show", element);
+    }
+
+    private Task ConfirmAsync() => IsBusy || !CanConfirm ? Task.CompletedTask : OnConfirm.InvokeAsync();
+
+    private async Task DismissAsync()
+    {
+        if (IsBusy) return;
+        await CloseAsync();
+        await OnDismiss.InvokeAsync();
+    }
+
+    public async Task CloseAsync()
+    {
+        if (module is null) return;
+        try
+        {
+            await module.InvokeVoidAsync("close", element);
+        }
+        // A successful action must still reach its caller if the browser disconnects.
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+        catch (TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null) return;
+        try
+        {
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+    }
+}

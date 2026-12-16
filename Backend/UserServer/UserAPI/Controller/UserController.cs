@@ -12,12 +12,4 @@ public class UsersController(IUserService userService) : ApiControllerBase
 
         return Ok(response);
     }
-
-    [HttpGet]
-    public async Task<IActionResult> GetManyAsync([FromQuery] string? nameContains = null)
-    {
-        var response = await userService.GetManyAsync(nameContains);
-
-        return Ok(response);
-    }
 }

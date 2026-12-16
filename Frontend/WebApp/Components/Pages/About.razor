@@ -1,0 +1,134 @@
+@page "/about"
+@layout HeroLayout
+
+<PageTitle>Om KIN</PageTitle>
+
+<div class="page-container flex-column gap-2xl" lang="da">
+    <header class="flex-column align-start gap-md">
+        <span class="badge badge-primary">Om KIN</span>
+        <h1>Fire studerende.<br />Ét spørgsmål.</h1>
+        <p class="about-lead">
+            KIN startede med det sværeste spørgsmål i verden: <em>"Hvad skal vi lave i aften?"</em>
+            Vi kunne ikke svare på det. Så vi byggede et sted, hvor man kan slå svaret op.
+        </p>
+    </header>
+
+    <section class="flex-column gap-lg" aria-labelledby="story-heading">
+        <h2 id="story-heading" class="about-heading">Vores historie</h2>
+
+        <ol class="about-story flex-column gap-lg">
+            @foreach (var chapter in story)
+            {
+                <li class="surface card-body flex-column gap-sm">
+                    <span class="badge badge-neutral">@chapter.When</span>
+                    <h3 class="about-chapter-title">@chapter.Title</h3>
+                    <p class="text-muted about-chapter-text">@chapter.Text</p>
+                </li>
+            }
+        </ol>
+    </section>
+
+    <section class="flex-column gap-lg" aria-labelledby="team-heading">
+        <h2 id="team-heading" class="about-heading">Holdet</h2>
+
+        <article class="surface card-body flex-column gap-lg about-team">
+            <ul class="about-members flex flex-wrap gap-lg">
+                @foreach (var member in team)
+                {
+                    <li class="flex align-center gap-sm">
+                        <span class="about-avatar rounded-full flex-center" aria-hidden="true">@member.Initials</span>
+                        <span class="about-member-name">@member.Name</span>
+                    </li>
+                }
+            </ul>
+
+            <p class="text-muted about-chapter-text">
+                Vi har hver vores del af KIN, men alt er diskuteret, tegnet om og bygget sammen.
+                Vi har lært mere af det, der gik galt, end af det, der virkede i første forsøg,
+                og vi bliver ved med at gøre KIN lidt bedre.
+            </p>
+
+            <dl class="about-traits grid grid-2 text-small">
+                <div>
+                    <dt><i class="bi bi-lightning-charge" aria-hidden="true"></i> Superkraft</dt>
+                    <dd class="text-muted">Vi kan blive enige om en ny funktion på tre møder.</dd>
+                </div>
+                <div>
+                    <dt><i class="bi bi-bug" aria-hidden="true"></i> Svaghed</dt>
+                    <dd class="text-muted">Vi kan ikke blive enige om, hvor vi skal spise frokost.</dd>
+                </div>
+            </dl>
+        </article>
+    </section>
+
+    <section class="flex-column gap-lg" aria-labelledby="values-heading">
+        <h2 id="values-heading" class="about-heading">Det tror vi på</h2>
+
+        <div class="grid grid-3">
+            @foreach (var value in values)
+            {
+                <div class="surface card-body flex-column gap-sm">
+                    <i class="bi @value.Icon text-primary about-value-icon" aria-hidden="true"></i>
+                    <h3 class="about-chapter-title">@value.Title</h3>
+                    <p class="text-muted about-chapter-text">@value.Text</p>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="surface card-body flex-column align-center gap-md text-center" aria-labelledby="cta-heading">
+        <h2 id="cta-heading" class="about-heading">Hvad skal du lave i aften?</h2>
+        <p class="text-muted about-chapter-text">Vi ved det stadig ikke selv. Men nu kan vi slå det op.</p>
+        <div class="flex flex-wrap justify-center gap-md">
+            <a class="btn btn-glow" href="/events">Udforsk events</a>
+            <a class="btn btn-secondary" href="/events/create">Opret et event</a>
+        </div>
+    </section>
+</div>
+
+@code {
+    private record Chapter(string When, string Title, string Text);
+
+    private record Member(string Name, string Initials);
+
+    private record Value(string Icon, string Title, string Text);
+
+    // Fiktiv historie: skrevet for sjov, ikke som dokumentation af projektet.
+    private static readonly Chapter[] story =
+    [
+        new("August 2026", "En idé i kantinen",
+            "Vi var fire studerende ved VIA University College i Horsens på udkig efter et projekt. " +
+            "Efter tre timer, to pizzaer og en tavle fuld af dårlige idéer spurgte Mads: \"Hvad skal vi egentlig lave i aften?\" " +
+            "Ingen havde et svar, men alle kunne genkende problemet. Det blev starten på KIN."),
+        new("September", "Den tomme fredag",
+            "Alle havde lyst til at lave noget, men ingen ville være den, der spurgte først. " +
+            "Brætspil, fodbold og en tur i biografen døde alle sammen i gruppechatten, før de blev til noget. " +
+            "Vi indså, at det ikke var lysten, der manglede. Det var stedet at spørge."),
+        new("Efteråret", "KIN bliver født",
+            "Så vi byggede det. Et event, et antal pladser og et sted at mødes. Ikke mere. " +
+            "Mads holdt os fast på det, der betyder noget for dem, der skal bruge KIN, og resten blev skåret fra. " +
+            "Navnet kommer af det engelske ord for dem, man hører sammen med: " +
+            "de mennesker, man laver ting med, bliver ens folk."),
+        new("Nu", "I dag",
+            "KIN er stadig et lille hold med en stor gruppechat. Vi bygger videre hver uge og lytter til dem, der bruger det. " +
+            "Vi har stadig ikke fundet ud af, hvad vi skal lave i aften. Men nu kan vi slå det op.")
+    ];
+
+    private static readonly Member[] team =
+    [
+        new("Emil", "ER"),
+        new("Julie", "JH"),
+        new("Mads", "MD"),
+        new("Magnus", "MK")
+    ];
+
+    private static readonly Value[] values =
+    [
+        new("bi-lightning-charge", "Spontant",
+            "De bedste aftener er sjældent planlagt i ugevis. KIN er lavet til i dag og i aften."),
+        new("bi-people", "Små grupper",
+            "Det er nemmere at sige ja til fem mennesker end til halvtreds. Derfor har hvert event et antal pladser."),
+        new("bi-geo-alt", "Tæt på",
+            "Noget at lave, der hvor du er. Ikke på den anden side af landet.")
+    ];
+}

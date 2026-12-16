@@ -8,6 +8,7 @@ public record EventBrowseItem(
     string Location,
     List<HostResponse> Hosts,
     int AvailableSpots,
+    EventStatus Status,
     long? PrimaryHostId
 )
 {

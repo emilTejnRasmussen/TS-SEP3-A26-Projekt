@@ -36,21 +36,21 @@ Check app.css before adding CSS. The shared classes include:
   flex-wrap, flex-1
 - Alignment: align-center, align-start, align-end,
   align-stretch, justify-center, justify-end
-- Spacing: gap-xs, gap-sm, gap-md, gap-lg, gap-xl
-- Grid: grid, grid-2, grid-3, grid-4
+- Spacing: gap-xs, gap-sm, gap-md, gap-lg, gap-xl, gap-2xl
+- Grid: grid, grid-2, grid-3, grid-4, event-grid
 - Sizing: w-full, max-width
 - Typography: text-muted, text-primary, text-accent,
   text-small, text-xs, text-center, text-left, text-right
 - Links: link, link-muted, link-primary, link.active,
   link.disabled
 - Buttons: btn, btn-primary, btn-secondary,
-  btn-outline, btn-ghost
+  btn-outline, btn-ghost, btn-glow
 - Surfaces: surface, surface-hover, card, card-body,
   card-header, card-footer
 - Forms: form-group, form-label, form-control,
   form-check, form-check-input
 - Badges: badge, badge-primary, badge-accent,
-  badge-neutral, badge-success
+  badge-neutral, badge-success, badge-warning
 - Borders: divider, border, border-top, border-bottom
 - Other: rounded, rounded-full, shadow, sticky, relative,
   hide-mobile, show-mobile
@@ -136,6 +136,7 @@ END OF AI DESIGN INSTRUCTIONS
     --color-border: #27324D;
     --color-error: #FF6B5B;
     --color-success: #B6F23D;
+    --color-warning: #FFB547;
 
     /* Typography */
     --font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -313,6 +314,10 @@ p {
     color: var(--color-text-muted) !important;
 }
 
+.no-margin {
+    margin: 0;
+}
+
 .text-primary {
     color: var(--color-primary) !important;
 }
@@ -339,6 +344,10 @@ p {
 
 .text-right {
     text-align: right;
+}
+
+.icon-lg {
+    font-size: 1.5rem;
 }
 
 
@@ -454,6 +463,10 @@ p {
     gap: var(--spacing-xl);
 }
 
+.gap-2xl {
+    gap: var(--spacing-2xl);
+}
+
 /* Grid */
 
 .grid {
@@ -465,12 +478,25 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.grid-2-aside {
+    grid-template-columns: 3fr 1fr;
+}
+
+.grid-2-icon {
+    grid-template-columns: auto 1fr;
+    align-content: start;
+}
+
 .grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .grid-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.event-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
 /* Sizing and positioning */
@@ -542,6 +568,10 @@ p {
 
 .card-body {
     padding: var(--spacing-lg);
+}
+
+.card-body-margin {
+    margin: var(--spacing-lg);
 }
 
 .card-header {
@@ -643,11 +673,72 @@ p {
     color: var(--color-text);
 }
 
+/* Glow: gradient border that rotates on hover */
+@property --btn-glow-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.btn-glow {
+    color: var(--color-primary);
+    border: var(--border-width) solid transparent;
+    background:
+        linear-gradient(color-mix(in srgb, var(--color-background) 70%, transparent),
+                        color-mix(in srgb, var(--color-background) 70%, transparent)) padding-box,
+        conic-gradient(from var(--btn-glow-angle),
+                       var(--color-primary),
+                       var(--color-secondary-accent),
+                       var(--color-primary) 50%,
+                       var(--color-primary)) border-box;
+    transition:
+        color var(--transition-fast),
+        box-shadow var(--transition-fast),
+        transform var(--transition-fast);
+}
+
+.btn-glow:hover,
+.btn-glow:focus-visible {
+    color: var(--color-text);
+    box-shadow: 0 0 18px -4px color-mix(in srgb, var(--color-primary) 60%, transparent);
+    animation: btn-glow-spin 3s linear infinite;
+}
+
+.btn-glow:active {
+    transform: scale(0.97);
+    box-shadow: 0 0 24px -2px color-mix(in srgb, var(--color-secondary-accent) 55%, transparent);
+}
+
+@keyframes btn-glow-spin {
+    to {
+        --btn-glow-angle: 360deg;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-glow:hover,
+    .btn-glow:focus-visible {
+        animation: none;
+    }
+
+    .btn-glow:active {
+        transform: none;
+    }
+}
+
 .btn:disabled,
 .btn.disabled {
     opacity: 0.5;
     pointer-events: none;
 }
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-primary));
+}
+
 
 
 /* =====================================================
@@ -754,6 +845,12 @@ textarea.form-control {
 .badge-success {
     color: var(--color-secondary-accent);
     background-color: rgb(182 242 61 / 12%);
+}
+
+.badge-warning {
+    color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text-muted));
+    background-color: rgb(255 181 71 / 7%);
+    border: var(--border-width) solid rgb(255 181 71 / 22%);
 }
 
 
@@ -874,11 +971,51 @@ textarea.form-control {
 
     .grid-2,
     .grid-3,
-    .grid-4 {
+    .grid-4,
+    .grid-2-aside {
         grid-template-columns: 1fr;
     }
 
     .hide-mobile {
         display: none !important;
+    }
+}
+/* Shared event creation and editing form. */
+.create-event-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(16rem, 1fr);
+    gap: var(--spacing-xl);
+    align-items: start;
+}
+
+.create-event-form {
+    padding: var(--spacing-xl);
+}
+
+.create-event-form fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.create-event-form .form-control {
+    background-color: var(--color-surface-hover);
+}
+
+.create-event-form input[type="datetime-local"] {
+    color-scheme: dark;
+    min-width: 0;
+}
+
+@media (max-width: 992px) {
+    .create-event-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .create-event-form {
+        padding: var(--spacing-lg);
     }
 }

@@ -1,0 +1,140 @@
+@using System.Net
+@implements IDisposable
+@inject IEventService EventService
+@inject NavigationManager Navigation
+@inject ILogger<EventCancellationButton> Logger
+
+@if (CanCancel && !isCompleted)
+{
+    <button type="button" class="btn btn-secondary" disabled="@isSubmitting"
+            aria-haspopup="dialog" aria-label="@($"Aflys eventet {Title}")" @onclick="Open">
+        Aflys event
+    </button>
+}
+
+@if (isOpen)
+{
+    <ConfirmationDialog @ref="dialog" Title="Aflys event?" ConfirmLabel="Ja, aflys event"
+                        BusyLabel="Aflyser event..." IsBusy="isSubmitting" CanConfirm="CanCancel" Error="@error"
+                        OnConfirm="ConfirmAsync" OnDismiss="Dismiss">
+        <p>Vil du aflyse <strong>@Title</strong>?</p>
+        <p>Aflysningen er permanent og kan ikke fortrydes.</p>
+    </ConfirmationDialog>
+}
+
+@if (isCompleted)
+{
+    <p role="status">Eventet er aflyst.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public long EventId { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public DateTime StartsAt { get; set; }
+    [Parameter, EditorRequired] public EventStatus Status { get; set; }
+    [Parameter] public EventCallback<EventResponse> OnCancelled { get; set; }
+    [Parameter] public TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    private ConfirmationDialog? dialog;
+    private ITimer? expiryTimer;
+    private bool isOpen;
+    private bool isSubmitting;
+    private bool isCompleted;
+    private bool disposed;
+    private string? error;
+    private bool CanCancel => Status == EventStatus.Active && StartsAt > Clock.GetLocalNow().DateTime;
+
+    protected override void OnParametersSet() => ScheduleExpiry();
+
+    private void ScheduleExpiry()
+    {
+        expiryTimer?.Dispose();
+        expiryTimer = null;
+        if (!CanCancel || isCompleted || disposed) return;
+
+        // Long-lived pages must stop offering cancellation when the event starts.
+        var remaining = StartsAt - Clock.GetLocalNow().DateTime;
+        var due = remaining > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : remaining;
+        expiryTimer = Clock.CreateTimer(state =>
+        {
+            if (disposed) return;
+            _ = InvokeAsync(() =>
+            {
+                if (disposed) return;
+                if (!CanCancel && isOpen && !isSubmitting)
+                    error = "Eventet er startet og kan ikke længere aflyses. Luk dialogen med Fortryd.";
+                ScheduleExpiry();
+                StateHasChanged();
+            });
+        }, null, due > TimeSpan.Zero ? due : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
+
+    private void Open()
+    {
+        if (!CanCancel || isSubmitting || isCompleted) return;
+        error = null;
+        isOpen = true;
+    }
+
+    private void Dismiss()
+    {
+        if (isSubmitting) return;
+        isOpen = false;
+        error = null;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (!isOpen || isSubmitting || isCompleted) return;
+        if (!CanCancel)
+        {
+            error = "Eventet er startet eller er ikke længere aktivt og kan ikke aflyses.";
+            return;
+        }
+
+        isSubmitting = true;
+        error = null;
+        EventResponse updated;
+        try
+        {
+            updated = await EventService.CancelAsync(EventId);
+            if (updated.Id != EventId || updated.Status != EventStatus.Cancelled)
+                throw new InvalidOperationException("Cancellation did not return the cancelled event.");
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Navigation.NavigateTo(AuthNavigationHelper.GetLoginUrl("/" + Navigation.ToBaseRelativePath(Navigation.Uri)));
+            return;
+        }
+        catch (Exception e)
+        {
+            if (!EventErrorMessages.IsExpected(e)) Logger.LogError(e, "Cancellation of event {EventId} failed", EventId);
+            error = e switch
+            {
+                ApiException { StatusCode: HttpStatusCode.Forbidden } => "Du har ikke tilladelse til at aflyse dette event.",
+                ApiException { StatusCode: HttpStatusCode.NotFound } => "Eventet findes ikke længere. Opdatér siden for at se dine events.",
+                ApiException { StatusCode: HttpStatusCode.Conflict or HttpStatusCode.BadRequest } => "Eventet kan ikke aflyses. Det kan allerede være startet eller aflyst. Opdatér siden for at se den aktuelle status.",
+                HttpRequestException => "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.",
+                TaskCanceledException => "Serveren svarede ikke i tide. Prøv igen om lidt.",
+                _ => "Eventet kunne ikke aflyses lige nu. Prøv igen om lidt."
+            };
+            return;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+
+        isCompleted = true;
+        expiryTimer?.Dispose();
+        if (dialog is not null) await dialog.CloseAsync();
+        isOpen = false;
+        await OnCancelled.InvokeAsync(updated);
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        expiryTimer?.Dispose();
+    }
+}

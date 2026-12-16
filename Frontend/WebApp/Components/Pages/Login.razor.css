@@ -1,42 +1,14 @@
-.login-page {
-    background:
-        linear-gradient(180deg, transparent, var(--color-background)),
-        url("/assets/hero-background.png") center top / cover no-repeat;
-}
-
-.login-card {
-    width: 100%;
-    max-width: 28rem;
-    padding: var(--spacing-xl);
-}
-
-.login-card h1 {
-    margin-bottom: var(--spacing-sm);
-    font-size: var(--font-size-2xl);
-}
-
-.login-card header p {
+header p {
     margin-bottom: 0;
 }
 
-.login-card fieldset {
+fieldset {
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
 }
 
-.login-card ::deep .form-control {
-    min-height: var(--spacing-2xl);
-    background-color: var(--color-surface-hover);
-}
-
 .login-registration {
     margin: var(--spacing-lg) 0 0;
-}
-
-@media (max-width: 768px) {
-    .login-card {
-        padding: var(--spacing-lg);
-    }
 }

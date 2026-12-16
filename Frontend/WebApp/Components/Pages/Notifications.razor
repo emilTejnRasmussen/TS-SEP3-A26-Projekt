@@ -1,0 +1,174 @@
+@page "/notifications"
+@using System.Globalization
+@using System.Net
+@inject INotificationService NotificationService
+@inject NotificationState NotificationState
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+@inject ILogger<Notifications> Logger
+
+<PageTitle>Opdateringer</PageTitle>
+
+<div class="page-container" lang="da">
+    <header class="section-header">
+        <h1>Opdateringer</h1>
+        <p class="text-muted">Ændringer i de events, du er tilmeldt.</p>
+    </header>
+
+    @if (isLoading)
+    {
+        <p class="text-muted" role="status">Henter dine opdateringer...</p>
+    }
+    else if (error is not null)
+    {
+        <div class="surface card-body flex-column align-start gap-md">
+            <p class="validation-message" role="alert">@error</p>
+            <button type="button" class="btn btn-secondary" @onclick="LoadAsync">Prøv igen</button>
+        </div>
+    }
+    else if (notifications is not null)
+    {
+        @if (notifications.Count == 0)
+        {
+            <p class="text-muted" role="status">Du har ingen opdateringer endnu.</p>
+        }
+        else
+        {
+            <ul class="notification-list flex-column gap-sm" aria-label="Dine opdateringer">
+                @foreach (var notification in notifications)
+                {
+                    <li @key="notification.Id">
+                        <button type="button"
+                                class="notification-item surface @(notification.IsRead ? "is-read" : "is-unread")"
+                                aria-label="@AriaLabel(notification)"
+                                @onclick="() => OpenAsync(notification)">
+                            <span class="notification-dot" aria-hidden="true"></span>
+                            <span class="notification-content flex-column gap-xs">
+                                <span class="flex align-center gap-sm flex-wrap">
+                                    <span class="notification-title">@notification.EventTitle</span>
+                                    @if (notification.EventStatus == EventStatus.Cancelled)
+                                    {
+                                        <span class="badge badge-accent">Aflyst</span>
+                                    }
+                                    @if (!notification.IsRead)
+                                    {
+                                        <span class="badge badge-primary">Ny</span>
+                                    }
+                                </span>
+                                <span class="notification-text">@Describe(notification.Type)</span>
+                                <time class="notification-time text-muted"
+                                      datetime="@notification.CreatedAt.ToString("s", CultureInfo.InvariantCulture)">
+                                    @FormatTime(notification.CreatedAt)
+                                </time>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
+
+    private List<NotificationResponse>? notifications;
+    private string? error;
+    private bool isLoading;
+    private bool isOpening;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        if (isLoading) return;
+
+        isLoading = true;
+        error = null;
+        notifications = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            var response = await NotificationService.GetMyNotificationsAsync();
+            notifications = response.Notifications
+                .OrderByDescending(n => n.CreatedAt)
+                .ThenByDescending(n => n.Id)
+                .ToList();
+            NotificationState.SetUnreadCount(response.UnreadCount);
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Navigation.NavigateTo("/login");
+        }
+        catch (ApiException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            error = "Opdateringer er ikke tilgængelige lige nu. Prøv igen om lidt.";
+        }
+        catch (ApiException)
+        {
+            error = "Dine opdateringer kunne ikke hentes. Prøv igen om lidt.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Der kunne ikke oprettes forbindelse til serveren. Prøv igen om lidt.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Serveren svarede ikke i tide. Prøv igen om lidt.";
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Loading notifications failed");
+            error = "Der opstod en uventet fejl. Prøv igen om lidt.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OpenAsync(NotificationResponse notification)
+    {
+        if (isOpening) return;
+        isOpening = true;
+
+        try
+        {
+            if (!notification.IsRead)
+            {
+                await NotificationService.MarkAsReadAsync(notification.Id);
+                NotificationState.MarkOneAsRead();
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning(e, "Marking notification {NotificationId} as read failed", notification.Id);
+        }
+        finally
+        {
+            isOpening = false;
+        }
+
+        Navigation.NavigateTo($"/events/{notification.EventId}");
+    }
+
+    private static string Describe(NotificationType type) => type switch
+    {
+        NotificationType.EventCancelled => "Eventet er blevet aflyst.",
+        NotificationType.EventUpdated => "Eventets oplysninger er blevet ændret.",
+        NotificationType.PromotedFromWaitingList => "Du er rykket fra ventelisten og er nu tilmeldt.",
+        _ => "Der er sket en ændring i eventet."
+    };
+
+    private static string FormatTime(DateTime createdAt) =>
+        createdAt.ToString("d. MMMM yyyy 'kl.' HH:mm", Danish);
+
+    private static string AriaLabel(NotificationResponse notification) =>
+        $"{(notification.IsRead ? "" : "Ulæst: ")}{notification.EventTitle}. {Describe(notification.Type)} {FormatTime(notification.CreatedAt)}";
+}

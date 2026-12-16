@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package kin.events;
+
+option java_multiple_files = true;
+option java_package = "dk.kin.eventserver.grpc";
+
+service ParticipationService {
+  rpc JoinEvent (JoinEventRequest) returns (ParticipationResponse);
+  rpc CancelParticipation (CancelParticipationRequest) returns (ParticipationResponse);
+}
+
+enum ParticipationStatus {
+  PARTICIPATION_STATUS_UNSPECIFIED = 0;
+  SIGNED_UP = 1;
+  WAITING_LIST = 2;
+  CANCELLED = 3;
+  SHOWED_UP = 4;
+  NO_SHOW = 5;
+}
+
+message JoinEventRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
+}
+
+message CancelParticipationRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
+}
+
+message ParticipationResponse {
+  int64 event_id = 1;
+  int64 user_id = 2;
+  ParticipationStatus status = 3;
+  int32 place_on_waiting_list = 4;
+}
+
+message ParticipantDetails {
+  int64 user_id = 1;
+  string signup_time = 2;
+  int32 place_on_waiting_list = 3;
+}

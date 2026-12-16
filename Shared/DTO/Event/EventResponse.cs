@@ -9,5 +9,6 @@ public record EventResponse(
     int MaxParticipants,
     DateTime DateTime,
     List<long> HostIds,
+    EventStatus Status,
     List<HostResponse>? Hosts = null
 );

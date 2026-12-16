@@ -1,0 +1,48 @@
+@implements IDisposable
+@inject NotificationState NotificationState
+
+<span class="notification-bell-wrapper">
+<NavLink href="/notifications"
+         Match="NavLinkMatch.All"
+         class="notification-bell"
+         aria-label="@AriaLabel"
+         title="Opdateringer"
+         @onclick="OnClick">
+    <svg class="notification-bell-icon" viewBox="0 0 24 24" width="22" height="22"
+         fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+    @if (NotificationState.UnreadCount > 0)
+    {
+        <span class="notification-badge" aria-hidden="true">@BadgeText</span>
+    }
+</NavLink>
+</span>
+
+@code {
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    private string BadgeText => NotificationState.UnreadCount > 9 ? "9+" : NotificationState.UnreadCount.ToString();
+
+    private string AriaLabel => NotificationState.UnreadCount switch
+    {
+        0 => "Opdateringer, ingen ulæste",
+        1 => "Opdateringer, 1 ulæst",
+        var count => $"Opdateringer, {count} ulæste"
+    };
+
+    protected override void OnInitialized()
+    {
+        NotificationState.Changed += HandleChanged;
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        NotificationState.Changed -= HandleChanged;
+    }
+}

@@ -73,8 +73,10 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             _ => ErrorCodes.ServerError
         };
         
-        var message = status < StatusCodes.Status500InternalServerError && 
-                      !string.IsNullOrWhiteSpace(rpc.Status.Detail)
+        var showsDetail = rpc.StatusCode is StatusCode.InvalidArgument or StatusCode.NotFound
+            or StatusCode.AlreadyExists or StatusCode.FailedPrecondition;
+
+        var message = showsDetail && !string.IsNullOrWhiteSpace(rpc.Status.Detail)
                       ? rpc.Status.Detail
                       : "An error occurred while communicating with the event server";
         

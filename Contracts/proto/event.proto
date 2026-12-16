@@ -2,15 +2,29 @@ syntax = "proto3";
 
 package kin.events;
 
+import "participation.proto";
+
 option java_multiple_files = true;
 option java_package = "dk.kin.eventserver.grpc";
 
 service EventService {
   rpc CreateEvent (CreateEventRequest) returns (EventResponse);
   rpc GetManyEvents (GetManyEventsRequest) returns (EventListResponse);
+  rpc GetJoinedEvents (GetJoinedEventsRequest) returns (EventListResponse);
+  rpc GetWaitingListEvents (GetWaitingListEventsRequest) returns (EventListResponse);
+  rpc GetEventDetails (GetEventDetailsRequest) returns (EventDetailsResponse);
   rpc BrowseEvents (BrowseEventsRequest) returns (BrowseEventsResponse);
+  rpc CancelEvent (CancelEventRequest) returns (EventResponse);
+  rpc UpdateEvent (UpdateEventRequest) returns (EventResponse);
 }
 
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  EVENT_STATUS_ACTIVE = 1;
+  EVENT_STATUS_CANCELLED = 2;
+}
+
+// Create event
 message CreateEventRequest {
   string title = 1;
   string short_description = 2;
@@ -21,6 +35,36 @@ message CreateEventRequest {
   repeated int64 host_ids = 7;
 }
 
+// Update event
+message UpdateEventRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
+  string title = 3;
+  string short_description = 4;
+  string long_description = 5;
+  string location = 6;
+  int32 max_participants = 7;
+  string date_time = 8;
+}
+
+message CancelEventRequest {
+  int64 event_id = 1;
+  int64 user_id = 2;
+}
+
+message EventResponse {
+  int64 id = 1;
+  string title = 2;
+  string short_description = 3;
+  string long_description = 4;
+  string location = 5;
+  int32 max_participants = 6;
+  string date_time = 7;
+  repeated int64 host_ids = 8;
+  EventStatus status = 9;
+}
+
+// Browse events
 message BrowseEventsRequest {
   int32 page = 1;
   int32 size = 2;
@@ -46,25 +90,17 @@ message EventBrowseItem {
   optional int64 primary_host_id = 6;
   int32 available_spots = 7;
   repeated int64 host_ids = 8;
+  EventStatus status = 9;
 }
 
-message EventResponse {
-  int64 id = 1;
-  string title = 2;
-  string short_description = 3;
-  string long_description = 4;
-  string location = 5;
-  int32 max_participants = 6;
-  string date_time = 7;
-  repeated int64 host_ids = 8;
-}
-
+// GetManyEvents
 message EventOverviewResponse {
   int64 id = 1;
   string title = 2;
   string short_description = 3;
   string location = 4;
   string date_time = 5;
+  EventStatus status = 6;
 }
 
 message EventListResponse {
@@ -73,4 +109,34 @@ message EventListResponse {
 
 message GetManyEventsRequest {
   optional int64 host_id = 1;
+}
+
+// GetJoinedEvents
+message GetJoinedEventsRequest {
+  int64 user_id = 1;
+}
+
+// GetWaitingListEvents
+message GetWaitingListEventsRequest {
+  int64 user_id = 1;
+}
+
+// GetEventDetails
+message GetEventDetailsRequest {
+  int64 event_id = 1;
+}
+
+message EventDetailsResponse {
+  int64 event_id = 1;
+  string title = 2;
+  string short_description = 3;
+  string long_description = 4;
+  string location = 5;
+  int32 max_participants = 6;
+  string date_time = 7;
+  repeated int64 host_ids = 8;
+  int64 participant_count = 9;
+  repeated ParticipantDetails signed_up_users = 10;
+  repeated ParticipantDetails waiting_list_users = 11;
+  EventStatus status = 12;
 }

@@ -1,0 +1,9 @@
+.hero-background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+        linear-gradient(180deg, transparent, var(--color-background)),
+        url("/assets/hero-background.png") center top / cover no-repeat,
+        var(--color-background);
+}

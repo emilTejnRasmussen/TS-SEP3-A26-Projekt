@@ -1,7 +1,10 @@
 package dk.kin.eventserver.integration.repositories;
 
+import dk.kin.eventserver.entities.EventStatus;
 import dk.kin.eventserver.integration.config.TestDatabaseConfiguration;
 import dk.kin.eventserver.entities.Event;
+import dk.kin.eventserver.entities.Participates;
+import dk.kin.eventserver.entities.ParticipationStatus;
 import dk.kin.eventserver.repositories.EventRepository;
 import dk.kin.eventserver.specifications.EventSpecifications;
 import jakarta.persistence.EntityManager;
@@ -438,6 +441,174 @@ class EventRepositoryTest
                         .extracting(Event::getId)
                         .containsExactly(first.getId(), second.getId());
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("Cancellation")
+    class Cancellation {
+
+        @Test
+        void persistsCancelledStatus() {
+            Event event = persistEvent(1L);
+
+            Event managedEvent = eventRepository
+                    .findByIdForUpdate(event.getId())
+                    .orElseThrow();
+
+            managedEvent.cancel();
+
+            entityManager.flush();
+            entityManager.clear();
+
+            Event result = eventRepository
+                    .findById(event.getId())
+                    .orElseThrow();
+
+            assertThat(result.getStatus())
+                    .isEqualTo(EventStatus.CANCELLED);
+        }
+
+        @Test
+        void excludesCancelledEventsFromPublicEvents() {
+            Event activeEvent = persistEvent(1L);
+            Event cancelledEvent = persistEvent(1L);
+
+            Event managedEvent = eventRepository
+                    .findByIdForUpdate(cancelledEvent.getId())
+                    .orElseThrow();
+
+            managedEvent.cancel();
+
+            entityManager.flush();
+            entityManager.clear();
+
+            List<Event> result = eventRepository.findAll(
+                    EventSpecifications.active()
+            );
+
+            assertThat(result)
+                    .extracting(Event::getId)
+                    .containsExactly(activeEvent.getId());
+        }
+
+        @Test
+        void includesCancelledEventsInHostedEvents() {
+            Event event = persistEvent(1L);
+
+            Event managedEvent = eventRepository
+                    .findByIdForUpdate(event.getId())
+                    .orElseThrow();
+
+            managedEvent.cancel();
+
+            entityManager.flush();
+            entityManager.clear();
+
+            List<Event> result =
+                    eventRepository.findByHostIdsContaining(1L);
+
+            assertThat(result)
+                    .extracting(Event::getStatus)
+                    .containsExactly(EventStatus.CANCELLED);
+        }
+
+        @Test
+        void excludesCancelledEventsFromBrowseResults() {
+            Event activeEvent = persistEvent(1L);
+            Event cancelledEvent = persistEvent(1L);
+
+            Event managedEvent = eventRepository
+                    .findByIdForUpdate(cancelledEvent.getId())
+                    .orElseThrow();
+
+            managedEvent.cancel();
+
+            entityManager.flush();
+            entityManager.clear();
+
+            Page<Event> result = eventRepository.findAll(
+                    EventSpecifications.upcoming(LocalDateTime.now())
+                            .and(EventSpecifications.active()),
+                    PageRequest.of(0, 20)
+            );
+
+            assertAll(
+                    () -> assertThat(result.getContent())
+                            .extracting(Event::getId)
+                            .containsExactly(activeEvent.getId()),
+
+                    () -> assertThat(result.getTotalElements())
+                            .isEqualTo(1)
+            );
+        }
+    }
+
+    @Nested
+    @DisplayName("findByParticipant")
+    class FindByParticipant
+    {
+
+        @Test
+        @DisplayName("Returns only events the user is signed up for")
+        void returnsOnlySignedUpEventsForThatUser()
+        {
+            Event signedUp = persistEvent(1L);
+            Event waitingList = persistEvent(1L);
+            Event cancelledSignup = persistEvent(1L);
+            Event otherUsersEvent = persistEvent(1L);
+
+            persistParticipation(signedUp, 7L, ParticipationStatus.SIGNED_UP);
+            persistParticipation(waitingList, 7L, ParticipationStatus.WAITING_LIST);
+            persistParticipation(cancelledSignup, 7L, ParticipationStatus.CANCELLED);
+            persistParticipation(otherUsersEvent, 8L, ParticipationStatus.SIGNED_UP);
+            entityManager.flush();
+            entityManager.clear();
+
+            List<Event> result = eventRepository.findByParticipant(7L, ParticipationStatus.SIGNED_UP);
+
+            assertThat(result)
+                    .extracting(Event::getId)
+                    .containsExactly(signedUp.getId());
+        }
+
+        @Test
+        @DisplayName("Returns only events the user is on the waiting list for")
+        void returnsOnlyWaitingListEventsForThatUser()
+        {
+            Event signedUp = persistEvent(1L);
+            Event waitingList = persistEvent(1L);
+            Event otherUsersWaitingList = persistEvent(1L);
+
+            persistParticipation(signedUp, 7L, ParticipationStatus.SIGNED_UP);
+            persistParticipation(waitingList, 7L, ParticipationStatus.WAITING_LIST);
+            persistParticipation(otherUsersWaitingList, 8L, ParticipationStatus.WAITING_LIST);
+            entityManager.flush();
+            entityManager.clear();
+
+            List<Event> result = eventRepository.findByParticipant(7L, ParticipationStatus.WAITING_LIST);
+
+            assertThat(result)
+                    .extracting(Event::getId)
+                    .containsExactly(waitingList.getId());
+        }
+
+        @Test
+        @DisplayName("Returns an empty list when the user has not joined any events")
+        void returnsEmptyListWithoutParticipations()
+        {
+            persistEvent(1L);
+
+            assertThat(eventRepository.findByParticipant(7L, ParticipationStatus.SIGNED_UP)).isEmpty();
+        }
+
+        private void persistParticipation(Event event, Long userId, ParticipationStatus status)
+        {
+            Participates participation = new Participates();
+            participation.setEvent(entityManager.getReference(Event.class, event.getId()));
+            participation.setUserId(userId);
+            participation.setStatus(status);
+            entityManager.persist(participation);
         }
     }
 

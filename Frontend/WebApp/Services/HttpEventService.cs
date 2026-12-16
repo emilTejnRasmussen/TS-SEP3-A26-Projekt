@@ -13,12 +13,44 @@ public class HttpEventService(HttpClient client) : IEventService
         return (await response.Content.ReadFromJsonAsync<EventResponse>())!;
     }
 
+    public async Task<EventResponse> UpdateAsync(long eventId, UpdateEventRequest request)
+    {
+        using var response = await client.PutAsJsonAsync(ApiEndpoints.EventById(eventId), request);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<EventResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke det opdaterede event.");
+    }
+
+    public async Task<EventResponse> CancelAsync(long eventId)
+    {
+        using var response = await client.PostAsync(ApiEndpoints.CancelEvent(eventId), content: null);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<EventResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke det opdaterede event.");
+    }
+
     public async Task<MyEventsResponse> GetMyEventsAsync()
     {
         using var response = await client.GetAsync(ApiEndpoints.MyEvents);
         await ApiException.ThrowIfFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
                ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
+    }
+
+    public async Task<MyEventsResponse> GetJoinedEventsAsync()
+    {
+        using var response = await client.GetAsync(ApiEndpoints.JoinedEvents);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<MyEventsResponse>()
+               ?? throw new ApiException("Serveren returnerede ikke en eventoversigt.");
+    }
+
+    public async Task<List<EventOverviewResponse>> GetWaitingListEventsAsync()
+    {
+        using var response = await client.GetAsync(ApiEndpoints.WaitingListEvents);
+        await ApiException.ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<List<EventOverviewResponse>>()
+               ?? throw new ApiException("Serveren returnerede ikke en venteliste.");
     }
 
     public async Task<EventBrowseResponse> BrowseAsync(EventBrowseRequest request)
@@ -53,4 +85,13 @@ private static string BuildBrowseUrl(EventBrowseRequest request)
 
 private static string FormatDate(DateTime date) =>
     Uri.EscapeDataString(date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+
+    public async Task<EventDetailsResponse> GetByIdAsync(long id)
+    {
+        var response = await client.GetAsync(ApiEndpoints.EventById(id));
+        await ApiException.ThrowIfFailedAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<EventDetailsResponse>()
+            ?? throw new ApiException("Serveren returnerede ikke eventdetaljer.");
+    }
 }

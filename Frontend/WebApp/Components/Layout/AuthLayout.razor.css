@@ -1,0 +1,21 @@
+.auth-card {
+    width: 100%;
+    max-width: 28rem;
+    padding: var(--spacing-xl);
+}
+
+.auth-card ::deep h1 {
+    margin-bottom: var(--spacing-sm);
+    font-size: var(--font-size-2xl);
+}
+
+.auth-card ::deep .form-control {
+    min-height: var(--spacing-2xl);
+    background-color: var(--color-surface-hover);
+}
+
+@media (max-width: 768px) {
+    .auth-card {
+        padding: var(--spacing-lg);
+    }
+}

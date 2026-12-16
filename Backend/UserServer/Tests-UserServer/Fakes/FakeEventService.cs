@@ -18,6 +18,45 @@ public class FakeEventService : IEventService
     public int GetMyEventsCalls { get; private set; }
 
     public Exception? Failure { get; set; }
+    
+    public long? LastCancelledEventId { get; private set; }
+
+    public long? LastCancellingUserId { get; private set; }
+
+    public int CancelCalls { get; private set; }
+
+    public EventResponse? CancelResponse { get; set; }
+
+    public long? LastUpdatedEventId { get; private set; }
+
+    public long? LastUpdatingUserId { get; private set; }
+
+    public UpdateEventRequest? LastUpdateRequest { get; private set; }
+
+    public int UpdateCalls { get; private set; }
+
+    public EventResponse? UpdateResponse { get; set; }
+
+    public Task<EventResponse> UpdateEventAsync(
+        long eventId,
+        long userId,
+        UpdateEventRequest request)
+    {
+        LastUpdatedEventId = eventId;
+        LastUpdatingUserId = userId;
+        LastUpdateRequest = request;
+        UpdateCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventResponse>(Failure);
+        }
+
+        return Task.FromResult(
+            UpdateResponse ?? throw new InvalidOperationException(
+                "UpdateResponse has not been configured.")
+        );
+    }
 
     public Task<List<EventOverviewResponse>> GetManyAsync(
         long? hostId = null)
@@ -47,13 +86,51 @@ public class FakeEventService : IEventService
         return Task.FromResult(MyEvents);
     }
 
+    public MyEventsResponse JoinedEvents { get; set; } = new([], []);
+
+    public long? LastJoinedUserId { get; private set; }
+
+    public int GetJoinedEventsCalls { get; private set; }
+
+    public Task<MyEventsResponse> GetJoinedEventsAsync(long userId)
+    {
+        LastJoinedUserId = userId;
+        GetJoinedEventsCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<MyEventsResponse>(Failure);
+        }
+
+        return Task.FromResult(JoinedEvents);
+    }
+
+    public List<EventOverviewResponse> WaitingListEvents { get; set; } = [];
+
+    public long? LastWaitingListUserId { get; private set; }
+
+    public int GetWaitingListEventsCalls { get; private set; }
+
+    public Task<List<EventOverviewResponse>> GetWaitingListEventsAsync(long userId)
+    {
+        LastWaitingListUserId = userId;
+        GetWaitingListEventsCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<List<EventOverviewResponse>>(Failure);
+        }
+
+        return Task.FromResult(WaitingListEvents);
+    }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {
         throw new NotImplementedException();
     }
 
-    public Task<EventResponse> GetEventByIdAsync(long id)
+    public Task<EventDetailsResponse> GetEventByIdAsync(long id, long? currentUserId)
     {
         throw new NotImplementedException();
     }
@@ -84,5 +161,22 @@ public class FakeEventService : IEventService
         }
 
         return Task.FromResult(BrowseResponse);
+    }
+
+    public Task<EventResponse> CancelEventAsync(long eventId, long userId)
+    {
+        LastCancelledEventId = eventId;
+        LastCancellingUserId = userId;
+        CancelCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventResponse>(Failure);
+        }
+
+        return Task.FromResult(
+            CancelResponse ?? throw new InvalidOperationException(
+                "CancelResponse has not been configured.")
+        );
     }
 }

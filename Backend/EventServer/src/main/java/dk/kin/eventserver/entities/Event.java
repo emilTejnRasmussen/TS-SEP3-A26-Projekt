@@ -7,11 +7,10 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.Hibernate;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
 
 @Getter
 @Setter
@@ -42,6 +41,13 @@ public class Event {
     @Positive
     private int maxParticipants;
 
+    @Setter(AccessLevel.NONE)
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'ACTIVE'")
+    @Column(nullable = false)
+    private EventStatus status = EventStatus.ACTIVE;
+
     @NotNull
     @Column(nullable = false)
     private LocalDateTime dateTime;
@@ -67,7 +73,7 @@ public class Event {
             throw new IllegalArgumentException("An event must have at least one host");
         }
 
-        if (hostIds.contains(null)) {
+        if (hostIds.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("Host ID cannot be null");
         }
 
@@ -96,6 +102,71 @@ public class Event {
         }
 
         hostIds.remove(userId);
+    }
+
+    public void cancel() {
+        if (status == EventStatus.CANCELLED) {
+            throw new IllegalStateException("Event is already cancelled");
+        }
+
+        if (!dateTime.isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException("Event has already started");
+        }
+
+        status = EventStatus.CANCELLED;
+    }
+
+    public void ensureEditable() {
+        if (status != EventStatus.ACTIVE) {
+            throw new IllegalStateException("Event is cancelled.");
+        }
+
+        if (!dateTime.isAfter(LocalDateTime.now())) {
+            throw new IllegalStateException("Event has already started.");
+        }
+    }
+
+    public Set<EventField> updateDetails(EventDetails details) {
+        ensureEditable();
+
+        if (details.dateTime() == null || !details.dateTime().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Event date must be in the future");
+        }
+
+        Set<EventField> changedFields = EnumSet.noneOf(EventField.class);
+
+        if (!Objects.equals(title, details.title())) {
+            changedFields.add(EventField.TITLE);
+        }
+
+        if (!Objects.equals(shortDescription, details.shortDescription())) {
+            changedFields.add(EventField.SHORT_DESCRIPTION);
+        }
+
+        if (!Objects.equals(longDescription, details.longDescription())) {
+            changedFields.add(EventField.LONG_DESCRIPTION);
+        }
+
+        if (!Objects.equals(location, details.location())) {
+            changedFields.add(EventField.LOCATION);
+        }
+
+        if (maxParticipants != details.maxParticipants()) {
+            changedFields.add(EventField.MAX_PARTICIPANTS);
+        }
+
+        if (!Objects.equals(dateTime, details.dateTime())) {
+            changedFields.add(EventField.DATE_TIME);
+        }
+
+        title = details.title();
+        shortDescription = details.shortDescription();
+        longDescription = details.longDescription();
+        location = details.location();
+        maxParticipants = details.maxParticipants();
+        dateTime = details.dateTime();
+
+        return Set.copyOf(changedFields);
     }
 
     public void initializeHostIds() {

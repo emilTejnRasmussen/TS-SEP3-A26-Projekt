@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -53,7 +54,7 @@ public class EventService {
             throw new ConstraintViolationException(violations);
         }
 
-        if (!event.getDateTime().isAfter(LocalDateTime.now())) {
+        if (!event.getDateTime().isAfter(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalArgumentException("Event date must be in the future");
         }
 
@@ -131,7 +132,7 @@ public class EventService {
             LocalDateTime startsBefore
     ) {
         Specification<Event> spec = EventSpecifications
-                .upcoming(LocalDateTime.now())
+                .upcoming(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))
                 .and(EventSpecifications.active());
 
         if (maxParticipants != null) {
@@ -192,7 +193,7 @@ public class EventService {
             throw new ConstraintViolationException(violations);
         }
 
-        if (!details.dateTime().isAfter(LocalDateTime.now())) {
+        if (!details.dateTime().isAfter(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalArgumentException("Event date must be in the future");
         }
     }

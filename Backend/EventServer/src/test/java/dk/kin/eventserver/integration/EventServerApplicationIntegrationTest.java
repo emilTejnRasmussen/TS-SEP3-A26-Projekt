@@ -11,7 +11,8 @@ import org.springframework.context.annotation.Import;
         "spring.grpc.server.port=0"
 })
 @Import(TestDatabaseConfiguration.class)
-class EventServerApplicationIT {
+class EventServerApplicationIntegrationTest
+{
 
     @Test
     @DisplayName("Application context loads successfully")

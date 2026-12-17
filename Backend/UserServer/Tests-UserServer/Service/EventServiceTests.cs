@@ -1118,4 +1118,86 @@ public class UpdateEventAsync
             Assert.That(exception, Is.SameAs(failure));
         }
     }
+
+    [TestFixture]
+    public class CreateEventAsync
+    {
+        private FakeEventGrpcClient eventClient = null!;
+        private EventService eventService = null!;
+        private CreateEventRequest request = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            eventClient = new FakeEventGrpcClient();
+
+            eventService = new EventService(
+                eventClient,
+                new FakeUserRepository());
+
+            request = new CreateEventRequest
+            {
+                Title = "New event",
+                ShortDescription = "Short description",
+                LongDescription = "Long description",
+                Location = "Aarhus",
+                MaxParticipants = 20,
+                DateTime = new DateTime(2030, 1, 1, 18, 0, 0),
+                HostIds = [1L]
+            };
+
+            eventClient.CreateResponse = new EventResponse(
+                Id: 17L,
+                Title: request.Title,
+                ShortDescription: request.ShortDescription,
+                LongDescription: request.LongDescription,
+                Location: request.Location,
+                MaxParticipants: request.MaxParticipants,
+                DateTime: request.DateTime,
+                HostIds: [1L],
+                Status: EventStatus.Active
+            );
+        }
+
+        [Test]
+        public async Task DelegatesRequestToGrpcClient()
+        {
+            await eventService.CreateEventAsync(request);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventClient.LastCreateRequest,
+                    Is.SameAs(request));
+
+                Assert.That(eventClient.CreateCalls,
+                    Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public async Task ReturnsCreatedEvent()
+        {
+            var result = await eventService.CreateEventAsync(request);
+
+            Assert.That(result,
+                Is.SameAs(eventClient.CreateResponse));
+        }
+
+        [TestCase(StatusCode.InvalidArgument)]
+        [TestCase(StatusCode.NotFound)]
+        [TestCase(StatusCode.FailedPrecondition)]
+        [TestCase(StatusCode.Unavailable)]
+        public void PropagatesGrpcException(StatusCode statusCode)
+        {
+            var failure = new RpcException(
+                new Status(statusCode, "EventServer failure"));
+
+            eventClient.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(
+                async () => await eventService.CreateEventAsync(request));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+    }
 }

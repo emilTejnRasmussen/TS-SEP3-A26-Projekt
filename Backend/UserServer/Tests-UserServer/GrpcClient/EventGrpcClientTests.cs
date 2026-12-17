@@ -764,4 +764,122 @@ public class UpdateEventAsync
             Assert.That(exception, Is.SameAs(failure));
         }
     }
+
+    [TestFixture]
+    public class CreateEventAsync
+    {
+        private FakeEventServiceClient grpcClient = null!;
+        private EventGrpcClient eventClient = null!;
+        private CreateEventRequest request = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            grpcClient = new FakeEventServiceClient();
+            eventClient = new EventGrpcClient(grpcClient);
+
+            request = new CreateEventRequest
+            {
+                Title = "New event",
+                ShortDescription = "Short description",
+                LongDescription = "Long description",
+                Location = "Aarhus",
+                MaxParticipants = 20,
+                DateTime = new DateTime(2030, 1, 1, 18, 30, 0),
+                HostIds = [1L, 2L]
+            };
+
+            grpcClient.CreateResponse = new Proto.EventResponse
+            {
+                Id = 17L,
+                Title = request.Title,
+                ShortDescription = request.ShortDescription,
+                LongDescription = request.LongDescription,
+                Location = request.Location,
+                MaxParticipants = request.MaxParticipants,
+                DateTime = "2030-01-01T18:30:00",
+                Status = Proto.EventStatus.Active
+            };
+
+            grpcClient.CreateResponse.HostIds.AddRange(
+                new long[] { 1L, 2L });
+        }
+
+        [Test]
+        public async Task MapsRequestCorrectly()
+        {
+            await eventClient.CreateEventAsync(request);
+
+            var sent = grpcClient.LastCreateRequest!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(sent.Title, Is.EqualTo(request.Title));
+                Assert.That(sent.ShortDescription,
+                    Is.EqualTo(request.ShortDescription));
+                Assert.That(sent.LongDescription,
+                    Is.EqualTo(request.LongDescription));
+                Assert.That(sent.Location, Is.EqualTo(request.Location));
+                Assert.That(sent.MaxParticipants,
+                    Is.EqualTo(request.MaxParticipants));
+                Assert.That(sent.DateTime,
+                    Is.EqualTo("2030-01-01T18:30:00"));
+                Assert.That(sent.HostIds,
+                    Is.EqualTo(new long[] { 1L, 2L }));
+                Assert.That(grpcClient.CreateCalls, Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public async Task SendsEmptyLongDescriptionWhenNoneIsGiven()
+        {
+            request.LongDescription = "";
+
+            await eventClient.CreateEventAsync(request);
+
+            Assert.That(grpcClient.LastCreateRequest!.LongDescription,
+                Is.Empty);
+        }
+
+        [Test]
+        public async Task MapsCreatedEventResponse()
+        {
+            var result = await eventClient.CreateEventAsync(request);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Id, Is.EqualTo(17L));
+                Assert.That(result.Title, Is.EqualTo(request.Title));
+                Assert.That(result.ShortDescription,
+                    Is.EqualTo(request.ShortDescription));
+                Assert.That(result.LongDescription,
+                    Is.EqualTo(request.LongDescription));
+                Assert.That(result.Location, Is.EqualTo(request.Location));
+                Assert.That(result.MaxParticipants,
+                    Is.EqualTo(request.MaxParticipants));
+                Assert.That(result.DateTime, Is.EqualTo(request.DateTime));
+                Assert.That(result.HostIds,
+                    Is.EquivalentTo(new long[] { 1L, 2L }));
+                Assert.That(result.Status, Is.EqualTo(EventStatus.Active));
+            });
+        }
+
+        [TestCase(StatusCode.InvalidArgument)]
+        [TestCase(StatusCode.NotFound)]
+        [TestCase(StatusCode.FailedPrecondition)]
+        [TestCase(StatusCode.Unavailable)]
+        [TestCase(StatusCode.Internal)]
+        public void PropagatesGrpcException(StatusCode statusCode)
+        {
+            var failure = new RpcException(
+                new Status(statusCode, "EventServer failure"));
+
+            grpcClient.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(
+                async () => await eventClient.CreateEventAsync(request));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+    }
 }

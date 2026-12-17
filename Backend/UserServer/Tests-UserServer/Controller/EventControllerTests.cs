@@ -1037,4 +1037,146 @@ public class UpdateEvent
             Assert.That(method.IsDefined(typeof(AuthorizeAttribute), true), Is.True);
         }
     }
+
+    [TestFixture]
+    public class AddEvent
+    {
+        private FakeEventService eventService = null!;
+        private EventsController controller = null!;
+        private CreateEventRequest request = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            eventService = new FakeEventService();
+            controller = new EventsController(eventService);
+
+            request = new CreateEventRequest
+            {
+                Title = "New event",
+                ShortDescription = "Short description",
+                LongDescription = "Long description",
+                Location = "Aarhus",
+                MaxParticipants = 20,
+                DateTime = new DateTime(2030, 1, 1, 18, 0, 0)
+            };
+
+            eventService.CreateResponse = new EventResponse(
+                Id: 17L,
+                Title: request.Title,
+                ShortDescription: request.ShortDescription,
+                LongDescription: request.LongDescription,
+                Location: request.Location,
+                MaxParticipants: request.MaxParticipants,
+                DateTime: request.DateTime,
+                HostIds: [1L],
+                Status: EventStatus.Active
+            );
+        }
+
+        private void AuthenticateUser(long userId)
+        {
+            var claims = new[]
+            {
+                new Claim(
+                    JwtRegisteredClaimNames.Sub,
+                    userId.ToString(CultureInfo.InvariantCulture))
+            };
+
+            var identity = new ClaimsIdentity(claims, "Test");
+
+            controller.ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(identity)
+                }
+            };
+        }
+
+        [TestCase(1L)]
+        [TestCase(42L)]
+        public async Task PassesRequestWithAuthenticatedUserAsHostToService(
+            long userId)
+        {
+            AuthenticateUser(userId);
+
+            await controller.AddEvent(request);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventService.LastCreateRequest,
+                    Is.SameAs(request));
+
+                Assert.That(eventService.LastCreateRequest!.HostIds,
+                    Is.EqualTo(new[] { userId }));
+
+                Assert.That(eventService.CreateCalls,
+                    Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public async Task ReplacesHostIdsFromRequestBody()
+        {
+            AuthenticateUser(1L);
+            request.HostIds = [999L, 1000L];
+
+            await controller.AddEvent(request);
+
+            Assert.That(eventService.LastCreateRequest!.HostIds,
+                Is.EqualTo(new[] { 1L }));
+        }
+
+        [Test]
+        public async Task ReturnsCreatedWithEvent()
+        {
+            AuthenticateUser(1L);
+
+            var result = await controller.AddEvent(request);
+
+            Assert.That(result, Is.TypeOf<ObjectResult>());
+
+            var response = (ObjectResult)result;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(response.StatusCode,
+                    Is.EqualTo(StatusCodes.Status201Created));
+
+                Assert.That(response.Value,
+                    Is.SameAs(eventService.CreateResponse));
+            });
+        }
+
+        [TestCase(StatusCode.InvalidArgument)]
+        [TestCase(StatusCode.NotFound)]
+        [TestCase(StatusCode.FailedPrecondition)]
+        [TestCase(StatusCode.Unavailable)]
+        public void PropagatesServiceFailure(StatusCode statusCode)
+        {
+            AuthenticateUser(1L);
+
+            var failure = new RpcException(
+                new Status(statusCode, "Event service failure"));
+
+            eventService.Failure = failure;
+
+            var exception = Assert.ThrowsAsync<RpcException>(
+                async () => await controller.AddEvent(request));
+
+            Assert.That(exception, Is.SameAs(failure));
+        }
+
+        [Test]
+        public void RequiresAuthorization()
+        {
+            var method = typeof(EventsController)
+                .GetMethod(nameof(EventsController.AddEvent))!;
+
+            Assert.That(
+                method.IsDefined(typeof(AuthorizeAttribute), true),
+                Is.True);
+        }
+    }
 }

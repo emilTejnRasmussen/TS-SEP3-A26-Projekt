@@ -15,6 +15,7 @@ public class EventControllerIntegrationTests
     private const long EventId = 17;
     private const long UserId = 42;
     private const string Url = "/api/v1/events/17";
+    private const string CreateUrl = "/api/v1/events";
 
     private UserApiFactory factory = null!;
     private HttpClient client = null!;
@@ -199,6 +200,178 @@ public class EventControllerIntegrationTests
         factory.EventClient.Verify(x => x.UpdateEventAsync(EventId, UserId,
             It.IsAny<UpdateEventRequest>()), Times.Once);
         factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [TestCase(null)]
+    [TestCase("invalid-token")]
+    public async Task Create_WithoutValidToken_ReturnsUnauthorized(string? token)
+    {
+        if (token is not null)
+            Authenticate(token);
+
+        var response = await client.PostAsJsonAsync(CreateUrl, ValidCreateRequest());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [TestCase(null)]
+    [TestCase("not-a-user-id")]
+    [TestCase("0")]
+    [TestCase("-1")]
+    public async Task Create_WithSignedTokenButInvalidIdentity_ReturnsUnauthorized(string? subject)
+    {
+        Authenticate(TestJwtTokenGenerator.GenerateTokenWithSubject(subject));
+
+        var response = await client.PostAsJsonAsync(CreateUrl, ValidCreateRequest());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [TestCase(1)]
+    [TestCase(int.MaxValue)]
+    public async Task Create_WithValidRequest_ReturnsCreatedEvent(int capacity)
+    {
+        Authenticate(TestJwtTokenGenerator.GenerateToken(UserId));
+        var request = ValidCreateRequest();
+        request.MaxParticipants = capacity;
+        var expected = new EventResponse(EventId, request.Title, request.ShortDescription,
+            request.LongDescription, request.Location, capacity, request.DateTime,
+            [UserId], EventStatus.Active);
+
+        factory.EventClient
+            .Setup(x => x.CreateEventAsync(It.IsAny<CreateEventRequest>()))
+            .ReturnsAsync(expected);
+
+        var response = await client.PostAsJsonAsync(CreateUrl, request);
+        var actual = await response.Content.ReadFromJsonAsync<EventResponse>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(actual, Is.Not.Null);
+            Assert.That(actual!.Id, Is.EqualTo(EventId));
+            Assert.That(actual.Title, Is.EqualTo(request.Title));
+            Assert.That(actual.ShortDescription, Is.EqualTo(request.ShortDescription));
+            Assert.That(actual.LongDescription, Is.EqualTo(request.LongDescription));
+            Assert.That(actual.Location, Is.EqualTo(request.Location));
+            Assert.That(actual.MaxParticipants, Is.EqualTo(capacity));
+            Assert.That(actual.DateTime, Is.EqualTo(request.DateTime));
+            Assert.That(actual.HostIds, Is.EqualTo(expected.HostIds));
+            Assert.That(actual.Status, Is.EqualTo(EventStatus.Active));
+        });
+        factory.EventClient.Verify(x => x.CreateEventAsync(
+            It.Is<CreateEventRequest>(value => value.Title == request.Title
+                && value.ShortDescription == request.ShortDescription
+                && value.LongDescription == request.LongDescription
+                && value.Location == request.Location
+                && value.MaxParticipants == capacity
+                && value.DateTime == request.DateTime
+                && value.HostIds.SequenceEqual(new[] { UserId }))), Times.Once);
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task Create_WithSpoofedHostIds_UsesTokenIdentityAsHost()
+    {
+        Authenticate(TestJwtTokenGenerator.GenerateToken(UserId));
+        var body = ValidCreateBody();
+        body["hostIds"] = new[] { 999L, 1000L };
+        var request = ValidCreateRequest();
+        factory.EventClient
+            .Setup(x => x.CreateEventAsync(It.IsAny<CreateEventRequest>()))
+            .ReturnsAsync(new EventResponse(EventId, request.Title, request.ShortDescription,
+                request.LongDescription, request.Location, request.MaxParticipants,
+                request.DateTime, [UserId], EventStatus.Active));
+
+        var response = await client.PostAsJsonAsync(CreateUrl, body);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        factory.EventClient.Verify(x => x.CreateEventAsync(
+            It.Is<CreateEventRequest>(value => value.HostIds.SequenceEqual(new[] { UserId }))),
+            Times.Once);
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [TestCase("title", "")]
+    [TestCase("title", "   ")]
+    [TestCase("shortDescription", null)]
+    [TestCase("location", "   ")]
+    [TestCase("maxParticipants", 0)]
+    [TestCase("maxParticipants", -1)]
+    [TestCase("dateTime", "not-a-date")]
+    public async Task Create_WithInvalidModel_ReturnsBadRequestBeforeGrpc(string field, object? value)
+    {
+        Authenticate(TestJwtTokenGenerator.GenerateToken(UserId));
+        var body = ValidCreateBody();
+        body[field] = value;
+
+        var response = await client.PostAsJsonAsync(CreateUrl, body);
+        var error = await ReadError(response);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(error, Is.Not.Empty);
+        });
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    [TestCase(StatusCode.InvalidArgument, HttpStatusCode.BadRequest)]
+    [TestCase(StatusCode.NotFound, HttpStatusCode.NotFound)]
+    [TestCase(StatusCode.FailedPrecondition, HttpStatusCode.Conflict)]
+    [TestCase(StatusCode.Unavailable, HttpStatusCode.ServiceUnavailable)]
+    [TestCase(StatusCode.Internal, HttpStatusCode.InternalServerError)]
+    public async Task Create_WithGrpcFailure_MapsHttpStatusAndErrorBody(
+        StatusCode grpcStatus, HttpStatusCode expectedStatus)
+    {
+        Authenticate(TestJwtTokenGenerator.GenerateToken(UserId));
+        const string detail = "Event creation rejected by EventServer";
+        factory.EventClient
+            .Setup(x => x.CreateEventAsync(It.IsAny<CreateEventRequest>()))
+            .ThrowsAsync(new RpcException(new Status(grpcStatus, detail)));
+
+        var response = await client.PostAsJsonAsync(CreateUrl, ValidCreateRequest());
+        var error = await ReadError(response);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
+            Assert.That(error, Is.Not.Empty);
+            if (grpcStatus is StatusCode.InvalidArgument or StatusCode.NotFound
+                or StatusCode.FailedPrecondition)
+                Assert.That(error, Is.EqualTo(detail));
+            else
+                Assert.That(error, Does.Not.Contain(detail));
+        });
+        factory.EventClient.Verify(x => x.CreateEventAsync(
+            It.IsAny<CreateEventRequest>()), Times.Once);
+        factory.EventClient.VerifyNoOtherCalls();
+    }
+
+    private static CreateEventRequest ValidCreateRequest() => new()
+    {
+        Title = "New event",
+        ShortDescription = "Short description",
+        LongDescription = "Long description",
+        Location = "Aarhus",
+        MaxParticipants = 10,
+        DateTime = new DateTime(2030, 1, 1, 18, 30, 0)
+    };
+
+    private static Dictionary<string, object?> ValidCreateBody()
+    {
+        var request = ValidCreateRequest();
+        return new Dictionary<string, object?>
+        {
+            ["title"] = request.Title,
+            ["shortDescription"] = request.ShortDescription,
+            ["longDescription"] = request.LongDescription,
+            ["location"] = request.Location,
+            ["maxParticipants"] = request.MaxParticipants,
+            ["dateTime"] = request.DateTime
+        };
     }
 
     private void Authenticate(string token) => client.DefaultRequestHeaders.Authorization =

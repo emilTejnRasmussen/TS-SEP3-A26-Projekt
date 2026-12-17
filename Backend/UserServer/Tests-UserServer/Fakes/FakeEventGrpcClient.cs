@@ -108,10 +108,27 @@ public class FakeEventGrpcClient : IEventGrpcClient
         return Task.FromResult(WaitingListEvents);
     }
 
+    public CreateEventRequest? LastCreateRequest { get; private set; }
+
+    public int CreateCalls { get; private set; }
+
+    public EventResponse? CreateResponse { get; set; }
+
     public Task<EventResponse> CreateEventAsync(
         CreateEventRequest request)
     {
-        throw new NotImplementedException();
+        LastCreateRequest = request;
+        CreateCalls++;
+
+        if (Failure is not null)
+        {
+            return Task.FromException<EventResponse>(Failure);
+        }
+
+        return Task.FromResult(
+            CreateResponse ?? throw new InvalidOperationException(
+                "CreateResponse has not been configured.")
+        );
     }
 
     public Task<EventDetailsGrpcResponse> GetEventByIdAsync(long id)

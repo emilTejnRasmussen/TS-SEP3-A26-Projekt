@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -177,7 +178,7 @@ public class ParticipationService {
 
     // A user cannot sign up to an already started event
     public void validateEventHasNotStarted(Event event) {
-        if (event.getDateTime().isBefore(LocalDateTime.now())) {
+        if (event.getDateTime().isBefore(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalArgumentException(
                     "Event has already started."
             );

@@ -10,6 +10,7 @@ import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 @Getter
@@ -109,7 +110,7 @@ public class Event {
             throw new IllegalStateException("Event is already cancelled");
         }
 
-        if (!dateTime.isAfter(LocalDateTime.now())) {
+        if (!dateTime.isAfter(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalStateException("Event has already started");
         }
 
@@ -121,7 +122,7 @@ public class Event {
             throw new IllegalStateException("Event is cancelled.");
         }
 
-        if (!dateTime.isAfter(LocalDateTime.now())) {
+        if (!dateTime.isAfter(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalStateException("Event has already started.");
         }
     }
@@ -129,7 +130,7 @@ public class Event {
     public Set<EventField> updateDetails(EventDetails details) {
         ensureEditable();
 
-        if (details.dateTime() == null || !details.dateTime().isAfter(LocalDateTime.now())) {
+        if (details.dateTime() == null || !details.dateTime().isAfter(LocalDateTime.now(ZoneId.of("Europe/Copenhagen")))) {
             throw new IllegalArgumentException("Event date must be in the future");
         }
 

@@ -84,7 +84,11 @@ public class NotificationsTests
     }
 
     [TearDown]
-    public void TearDown() => ctx.Dispose();
+    public void TearDown()
+    {
+        state.Dispose();
+        ctx.Dispose();
+    }
 
     private static NotificationResponse Notification(
         long id,

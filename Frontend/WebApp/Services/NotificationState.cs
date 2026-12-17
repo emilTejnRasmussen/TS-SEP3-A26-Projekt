@@ -2,9 +2,17 @@ using Microsoft.AspNetCore.Components.Authorization;
 
 namespace WebApp.Services;
 
-public class NotificationState(INotificationService notifications, AuthenticationStateProvider authState)
+public class NotificationState(
+    INotificationService notifications,
+    AuthenticationStateProvider authState,
+    TimeProvider? timeProvider = null) : IDisposable
 {
+    private readonly object pollingLock = new();
+    private CancellationTokenSource? pollingCancellation;
+    private bool disposed;
     private int version;
+    // Count updates must not invalidate an authentication check that stops polling.
+    private int refreshVersion;
 
     public int UnreadCount { get; private set; }
 
@@ -12,13 +20,32 @@ public class NotificationState(INotificationService notifications, Authenticatio
 
     public async Task RefreshAsync()
     {
-        var requestVersion = Interlocked.Increment(ref version);
+        int requestVersion;
+        int authenticationVersion;
+        lock (pollingLock)
+        {
+            if (disposed) return;
+            requestVersion = Interlocked.Increment(ref version);
+            authenticationVersion = ++refreshVersion;
+        }
 
         var state = await authState.GetAuthenticationStateAsync();
-        if (state.User.Identity?.IsAuthenticated != true)
+        lock (pollingLock)
         {
-            ApplyIfCurrent(requestVersion, 0);
-            return;
+            if (disposed || authenticationVersion != refreshVersion) return;
+
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                StopPolling();
+                ApplyIfCurrent(requestVersion, 0);
+                return;
+            }
+
+            if (pollingCancellation is null)
+            {
+                pollingCancellation = new CancellationTokenSource();
+                _ = PollAsync(pollingCancellation.Token);
+            }
         }
 
         try
@@ -33,16 +60,57 @@ public class NotificationState(INotificationService notifications, Authenticatio
 
     public void SetUnreadCount(int count)
     {
-        Interlocked.Increment(ref version);
-        Apply(count);
+        lock (pollingLock)
+        {
+            if (disposed) return;
+            Interlocked.Increment(ref version);
+            Apply(count);
+        }
     }
 
     public void MarkOneAsRead() => SetUnreadCount(UnreadCount - 1);
 
     private void ApplyIfCurrent(int requestVersion, int count)
     {
-        if (requestVersion != Volatile.Read(ref version)) return;
-        Apply(count);
+        lock (pollingLock)
+        {
+            if (disposed || requestVersion != Volatile.Read(ref version)) return;
+            Apply(count);
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), timeProvider ?? TimeProvider.System);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await RefreshAsync().WaitAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    // Called under pollingLock. Pending responses are invalidated by version.
+    private void StopPolling()
+    {
+        pollingCancellation?.Cancel();
+        pollingCancellation?.Dispose();
+        pollingCancellation = null;
+    }
+
+    public void Dispose()
+    {
+        lock (pollingLock)
+        {
+            if (disposed) return;
+            disposed = true;
+            Interlocked.Increment(ref version);
+            StopPolling();
+        }
     }
 
     private void Apply(int count)
